@@ -1,6 +1,8 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
+import { useCallback, useRef, useState } from "react";
+
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { formatAmount, shortenAddress } from "@/lib/utils";
@@ -30,6 +32,8 @@ interface BatchConfirmDialogProps {
 }
 
 const MAX_VISIBLE = 5;
+/** How long the "Copied!" confirmation stays on screen, in ms. */
+const COPIED_FEEDBACK_MS = 2000;
 
 export function BatchConfirmDialog({
   open,
@@ -46,6 +50,49 @@ export function BatchConfirmDialog({
   const remainingCount = recipients.length - MAX_VISIBLE;
   const feeXlm = formatAmount(parseFloat(estimatedFee) / 10000000, "XLM");
 
+  // Which address was most recently copied, and for how long the pill is shown.
+  // A single piece of state (rather than one per row) keeps the timer
+  // bookkeeping to one ref and makes the last click win, which is what a user
+  // copying several addresses in a row expects.
+  const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
+  const [copiedFeedbackVisible, setCopiedFeedbackVisible] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const copyAddress = useCallback(async (address: string) => {
+    clearTimeout(copiedTimer.current);
+
+    // The Clipboard API is unavailable outside a secure context and can be
+    // denied outright by the browser (permissions policy, Safari's user-gesture
+    // rules). A raw rejection here would be an unhandled promise; surface it as
+    // a quiet failure instead, per the issue's acceptance criteria.
+    const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clipboard || typeof clipboard.writeText !== "function") {
+      setCopiedFeedbackVisible(false);
+      setCopiedAddress(null);
+      setAnnouncement("Could not copy address: clipboard unavailable");
+      return;
+    }
+
+    try {
+      await clipboard.writeText(address);
+    } catch {
+      setCopiedFeedbackVisible(false);
+      setCopiedAddress(null);
+      setAnnouncement("Could not copy address: clipboard permission denied");
+      return;
+    }
+
+    setCopiedAddress(address);
+    setCopiedFeedbackVisible(true);
+    setAnnouncement("Address copied to clipboard");
+    copiedTimer.current = setTimeout(() => {
+      setCopiedFeedbackVisible(false);
+      setCopiedAddress(null);
+      setAnnouncement("");
+    }, COPIED_FEEDBACK_MS);
+  }, []);
+
   return (
     <Modal open={open} onClose={onCancel} title="Confirm Batch Payment" size="md">
       <div className="space-y-4">
@@ -57,7 +104,9 @@ export function BatchConfirmDialog({
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-gray-500 dark:text-gray-400">Total Amount</span>
-            <span className="font-semibold text-gray-900 dark:text-white">{formatAmount(totalAmount, "XLM")}</span>
+            <span className="font-semibold text-gray-900 dark:text-white">
+              {formatAmount(totalAmount, "XLM")}
+            </span>
           </div>
           <div className="flex justify-between items-center text-sm">
             <span className="text-gray-500 dark:text-gray-400">Estimated Fee</span>
@@ -80,16 +129,15 @@ export function BatchConfirmDialog({
                     stroke="currentColor"
                     strokeWidth="4"
                   />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v8H4z"
-                  />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
                 <span>Estimating gas...</span>
               </span>
             ) : (
-              <span data-testid="batch-estimated-fee" className="font-medium text-gray-900 dark:text-white">
+              <span
+                data-testid="batch-estimated-fee"
+                className="font-medium text-gray-900 dark:text-white"
+              >
                 {feeXlm}
               </span>
             )}
@@ -114,8 +162,26 @@ export function BatchConfirmDialog({
                 key={i}
                 className="flex items-center justify-between px-3 py-2.5 sm:py-2 bg-white dark:bg-gray-900"
               >
-                <span className="text-xs font-mono text-gray-700 dark:text-gray-300 truncate">
-                  {shortenAddress(r.address, 8)}
+                <span className="relative inline-flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => copyAddress(r.address)}
+                    title="Copy address"
+                    aria-label={`Copy recipient address ${i + 1}: ${r.address}`}
+                    data-testid={`batch-recipient-address-${i}`}
+                    className="text-xs font-mono text-gray-700 dark:text-gray-300 truncate rounded px-1 -mx-1 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:focus-visible:ring-blue-400"
+                  >
+                    {shortenAddress(r.address, 8)}
+                  </button>
+                  {copiedFeedbackVisible && copiedAddress === r.address && (
+                    <span
+                      role="status"
+                      data-testid={`batch-recipient-copied-${i}`}
+                      className="ml-2 inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-800 dark:bg-green-900/40 dark:text-green-300"
+                    >
+                      Copied!
+                    </span>
+                  )}
                 </span>
                 <span className="text-xs font-mono font-semibold text-gray-900 dark:text-white ml-3">
                   {formatAmount(parseFloat(r.amount), "XLM")}
@@ -128,6 +194,17 @@ export function BatchConfirmDialog({
               …and {remainingCount} more
             </p>
           )}
+        </div>
+
+        {/* Polite live region so screen readers hear the copy result without
+            moving focus away from the address button. */}
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className="sr-only"
+          data-testid="batch-copy-announcement"
+        >
+          {announcement}
         </div>
 
         {/* Actions */}

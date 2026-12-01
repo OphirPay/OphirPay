@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-import { fireEvent,render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BatchConfirmDialog } from "@/components/BatchConfirmDialog";
+import { shortenAddress } from "@/lib/utils";
 
 const baseProps = {
   open: true,
@@ -169,5 +170,146 @@ describe("BatchConfirmDialog", () => {
     const submitBtn = screen.getByTestId("batch-confirm-send");
     expect(submitBtn).not.toBeDisabled();
     expect(submitBtn).toHaveTextContent("Confirm & Sign");
+  });
+  describe("copy-to-clipboard feedback on recipient addresses", () => {
+    const ADDRESS_A = "G" + "A".repeat(55);
+    const ADDRESS_B = "G" + "B".repeat(55);
+
+    const recipients = [
+      { address: ADDRESS_A, amount: "10" },
+      { address: ADDRESS_B, amount: "15.5" },
+    ];
+
+    /** Installs a fresh clipboard mock and returns the writeText spy. */
+    const installClipboard = (impl: (text: string) => Promise<void> = () => Promise.resolve()) => {
+      const writeText = vi.fn(impl);
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        writable: true,
+        value: { writeText },
+      });
+      return writeText;
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      // Drop the mock so a later suite sees the jsdom default again.
+      Reflect.deleteProperty(navigator, "clipboard");
+    });
+
+    it("writes the full address to the clipboard when it is clicked", async () => {
+      const writeText = installClipboard();
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-1"));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(ADDRESS_B));
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows a 'Copied!' pill for the clicked row and fades it after 2 seconds", async () => {
+      installClipboard();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      expect(screen.queryByText("Copied!")).toBeNull();
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-0"));
+
+      // Flush the clipboard promise and the state update it schedules. A
+      // `waitFor` here would let wall-clock time leak into the fake clock and
+      // expire the 2s timer before the assertion.
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(screen.getByTestId("batch-recipient-copied-0")).toHaveTextContent("Copied!");
+      // The confirmation belongs to the row that was clicked, not the others.
+      expect(screen.queryByTestId("batch-recipient-copied-1")).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(1999);
+      });
+      expect(screen.getByTestId("batch-recipient-copied-0")).toBeDefined();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByText("Copied!")).toBeNull();
+    });
+
+    it("moves the confirmation to the newest address when a second one is copied", async () => {
+      installClipboard();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-0"));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId("batch-recipient-copied-0")).toBeDefined();
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-1"));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId("batch-recipient-copied-1")).toBeDefined();
+      expect(screen.queryByTestId("batch-recipient-copied-0")).toBeNull();
+    });
+
+    it("announces the copy result through a polite live region", async () => {
+      installClipboard();
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      const region = screen.getByTestId("batch-copy-announcement");
+      expect(region).toHaveAttribute("aria-live", "polite");
+      expect(region).toHaveTextContent("");
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-0"));
+      await waitFor(() => expect(region).toHaveTextContent("Address copied to clipboard"));
+    });
+
+    it("fails quietly when the clipboard permission is denied", async () => {
+      const writeText = installClipboard(() =>
+        Promise.reject(new DOMException("Write permission denied.", "NotAllowedError"))
+      );
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-0"));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      // No pill, and the announcement explains the failure instead of
+      // claiming success.
+      expect(screen.queryByText("Copied!")).toBeNull();
+      expect(screen.getByTestId("batch-copy-announcement")).toHaveTextContent(
+        "Could not copy address: clipboard permission denied"
+      );
+    });
+
+    it("fails quietly when the Clipboard API is unavailable", async () => {
+      Reflect.deleteProperty(navigator, "clipboard");
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      fireEvent.click(screen.getByTestId("batch-recipient-address-0"));
+
+      await waitFor(() =>
+        expect(screen.getByTestId("batch-copy-announcement")).toHaveTextContent(
+          "Could not copy address: clipboard unavailable"
+        )
+      );
+      expect(screen.queryByText("Copied!")).toBeNull();
+    });
+
+    it("keeps the address button reachable by keyboard with a descriptive name", () => {
+      render(<BatchConfirmDialog {...baseProps} recipients={recipients} />);
+
+      const button = screen.getByTestId("batch-recipient-address-1");
+      expect(button.tagName).toBe("BUTTON");
+      expect(button).toHaveAttribute("type", "button");
+      // Screen readers get the full address, not the shortened form.
+      expect(button).toHaveAttribute("aria-label", `Copy recipient address 2: ${ADDRESS_B}`);
+      expect(button).toHaveTextContent(shortenAddress(ADDRESS_B, 8));
+    });
   });
 });

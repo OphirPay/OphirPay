@@ -174,3 +174,82 @@ describe("filterAssets", () => {
     expect(filterAssets([XLM], "undefined")).toEqual([]);
   });
 });
+
+describe("AssetSelector keyboard navigation and ARIA", () => {
+  const TEST_ASSETS = [
+    XLM,
+    {
+      code: "USDC",
+      displayName: "USD Coin",
+      type: "credit_alphanum4" as const,
+      issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+    },
+  ];
+
+  it("renders listbox and option roles with aria-selected", () => {
+    render(
+      <AssetSelector
+        publicKey={null}
+        selectedAsset={XLM}
+        onSelect={vi.fn()}
+        assets={TEST_ASSETS}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: /XLM/i });
+    expect(trigger).toHaveAttribute("aria-haspopup", "listbox");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    expect(options[1]).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("navigates with ArrowDown/ArrowUp and selects with Enter", () => {
+    const onSelect = vi.fn();
+    render(
+      <AssetSelector
+        publicKey={null}
+        selectedAsset={XLM}
+        onSelect={onSelect}
+        assets={TEST_ASSETS}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /XLM/i }));
+    const listbox = screen.getByRole("listbox");
+
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    expect(listbox).toHaveAttribute("aria-activedescendant", "asset-option-1");
+
+    fireEvent.keyDown(listbox, { key: "ArrowUp" });
+    expect(listbox).toHaveAttribute("aria-activedescendant", "asset-option-0");
+
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith(TEST_ASSETS[1]);
+  });
+
+  it("closes the listbox on Escape", () => {
+    render(
+      <AssetSelector
+        publicKey={null}
+        selectedAsset={XLM}
+        onSelect={vi.fn()}
+        assets={TEST_ASSETS}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: /XLM/i });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+});

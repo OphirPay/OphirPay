@@ -286,11 +286,60 @@ export function AssetSelector({
   };
 
   const visibleAssets = filterAssets(assets, query, labelFor);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, open]);
+
+  const handleDropdownKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+      return;
+    }
+    if (visibleAssets.length === 0) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % visibleAssets.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev - 1 + visibleAssets.length) % visibleAssets.length);
+    } else if (e.key === "Enter") {
+      const activeAsset = visibleAssets[activeIndex];
+      if (activeAsset) {
+        e.preventDefault();
+        handleSelect(activeAsset);
+        triggerRef.current?.focus();
+      }
+    } else if (e.key === "Tab" && dropdownRef.current) {
+      const focusables = dropdownRef.current.querySelectorAll<HTMLElement>(
+        'input, button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
 
   return (
     <div className={cn("relative", className)}>
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => !disabled && setOpen(!open)}
         disabled={disabled}
         className={cn(
@@ -338,7 +387,16 @@ export function AssetSelector({
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in">
+          <div
+            ref={dropdownRef}
+            role="listbox"
+            aria-label="Select asset"
+            aria-activedescendant={
+              visibleAssets[activeIndex] ? `asset-option-${activeIndex}` : undefined
+            }
+            onKeyDown={handleDropdownKeyDown}
+            className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in"
+          >
             <div className="px-3 pt-2 pb-1">
               <input
                 type="search"
@@ -361,22 +419,28 @@ export function AssetSelector({
               </p>
             )}
 
-            {visibleAssets.map((asset) => {
+            {visibleAssets.map((asset, index) => {
               const bal = findAssetBalance(balances, asset);
               const key = `${asset.code}:${asset.issuer}`;
               const tl = trustlineStatus[key];
+              const isSelected =
+                selectedAsset.code === asset.code &&
+                selectedAsset.issuer === asset.issuer;
+              const isActive = index === activeIndex;
 
               return (
                 <button
                   key={key}
+                  id={`asset-option-${index}`}
                   type="button"
+                  role="option"
+                  aria-selected={isSelected}
                   data-testid="asset-option"
                   onClick={() => handleSelect(asset)}
                   className={cn(
                     "w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors",
-                    selectedAsset.code === asset.code &&
-                      selectedAsset.issuer === asset.issuer &&
-                      "bg-ophir-50 dark:bg-ophir-950/20",
+                    isSelected && "bg-ophir-50 dark:bg-ophir-950/20",
+                    isActive && "ring-2 ring-inset ring-ophir-500",
                   )}
                 >
                   <div className="flex items-center gap-2">

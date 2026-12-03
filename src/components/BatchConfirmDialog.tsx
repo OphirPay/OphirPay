@@ -1,6 +1,8 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
+import { useCallback, useEffect, useRef, useState } from "react";
+
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { formatAmount, shortenAddress } from "@/lib/utils";
@@ -30,6 +32,7 @@ interface BatchConfirmDialogProps {
 }
 
 const MAX_VISIBLE = 5;
+const COPY_FEEDBACK_DURATION_MS = 2000;
 
 export function BatchConfirmDialog({
   open,
@@ -42,6 +45,49 @@ export function BatchConfirmDialog({
   onConfirm,
   onCancel,
 }: BatchConfirmDialogProps) {
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState<string>("");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearCopyTimer = useCallback(() => {
+    if (copyTimerRef.current !== null) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      clearCopyTimer();
+      setCopiedIndex(null);
+      setAnnouncement("");
+    }
+  }, [open, clearCopyTimer]);
+
+  useEffect(() => clearCopyTimer, [clearCopyTimer]);
+
+  const handleCopyAddress = useCallback(
+    async (address: string, index: number) => {
+      clearCopyTimer();
+      try {
+        if (!navigator?.clipboard?.writeText) {
+          throw new Error("Clipboard API unavailable");
+        }
+        await navigator.clipboard.writeText(address);
+        setCopiedIndex(index);
+        setAnnouncement(`Copied address ${shortenAddress(address, 8)} to clipboard`);
+        copyTimerRef.current = setTimeout(() => {
+          setCopiedIndex(null);
+          copyTimerRef.current = null;
+        }, COPY_FEEDBACK_DURATION_MS);
+      } catch {
+        setCopiedIndex(null);
+        setAnnouncement("Failed to copy address: clipboard permission denied");
+      }
+    },
+    [clearCopyTimer]
+  );
+
   const visibleRecipients = recipients.slice(0, MAX_VISIBLE);
   const remainingCount = recipients.length - MAX_VISIBLE;
   const feeXlm = formatAmount(parseFloat(estimatedFee) / 10000000, "XLM");
@@ -108,16 +154,37 @@ export function BatchConfirmDialog({
         {/* Recipient list */}
         <div>
           <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Recipients</h3>
+          <span className="sr-only" role="status" aria-live="polite" data-testid="copy-live-region">
+            {announcement}
+          </span>
           <div className="divide-y divide-gray-100 dark:divide-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
             {visibleRecipients.map((r, i) => (
               <div
                 key={i}
                 className="flex items-center justify-between px-3 py-2.5 sm:py-2 bg-white dark:bg-gray-900"
               >
-                <span className="text-xs font-mono text-gray-700 dark:text-gray-300 truncate">
-                  {shortenAddress(r.address, 8)}
-                </span>
-                <span className="text-xs font-mono font-semibold text-gray-900 dark:text-white ml-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyAddress(r.address, i)}
+                    title={`Copy ${r.address}`}
+                    aria-label={`Copy recipient address ${r.address}`}
+                    data-testid={`copy-recipient-address-${i}`}
+                    className="text-xs font-mono text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white truncate cursor-pointer rounded px-1 py-0.5 -ml-1 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+                  >
+                    {shortenAddress(r.address, 8)}
+                  </button>
+                  {copiedIndex === i && (
+                    <span
+                      role="tooltip"
+                      data-testid={`copy-tooltip-${i}`}
+                      className="shrink-0 rounded bg-gray-900 dark:bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-white dark:text-gray-900 shadow-sm"
+                    >
+                      Copied!
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs font-mono font-semibold text-gray-900 dark:text-white ml-3 shrink-0">
                   {formatAmount(parseFloat(r.amount), "XLM")}
                 </span>
               </div>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
-import { fireEvent,render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BatchConfirmDialog } from "@/components/BatchConfirmDialog";
 
@@ -169,5 +169,156 @@ describe("BatchConfirmDialog", () => {
     const submitBtn = screen.getByTestId("batch-confirm-send");
     expect(submitBtn).not.toBeDisabled();
     expect(submitBtn).toHaveTextContent("Confirm & Sign");
+  });
+
+  describe("recipient address copy-to-clipboard tooltip", () => {
+    const originalClipboard = navigator.clipboard;
+
+    afterEach(() => {
+      vi.useRealTimers();
+      Object.defineProperty(navigator, "clipboard", {
+        value: originalClipboard,
+        configurable: true,
+        writable: true,
+      });
+    });
+
+    it("copies full recipient address, shows 'Copied!' tooltip with aria-live feedback, and hides after 2 seconds", async () => {
+      vi.useFakeTimers();
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+        writable: true,
+      });
+
+      const addrA = "G" + "A".repeat(55);
+      const addrB = "G" + "B".repeat(55);
+      render(
+        <BatchConfirmDialog
+          {...baseProps}
+          recipients={[
+            { address: addrA, amount: "10" },
+            { address: addrB, amount: "20" },
+          ]}
+        />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("copy-recipient-address-0"));
+      });
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText).toHaveBeenCalledWith(addrA);
+      expect(screen.getByTestId("copy-tooltip-0")).toHaveTextContent("Copied!");
+      expect(screen.queryByTestId("copy-tooltip-1")).toBeNull();
+      expect(screen.getByTestId("copy-live-region")).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByTestId("copy-live-region").textContent).toContain("Copied address");
+
+      act(() => {
+        vi.advanceTimersByTime(1999);
+      });
+      expect(screen.getByTestId("copy-tooltip-0")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.queryByTestId("copy-tooltip-0")).toBeNull();
+    });
+
+    it("resets timer and moves tooltip when clicking another recipient before 2 seconds", async () => {
+      vi.useFakeTimers();
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+        writable: true,
+      });
+
+      const addrA = "G" + "A".repeat(55);
+      const addrB = "G" + "B".repeat(55);
+      render(
+        <BatchConfirmDialog
+          {...baseProps}
+          recipients={[
+            { address: addrA, amount: "10" },
+            { address: addrB, amount: "20" },
+          ]}
+        />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("copy-recipient-address-0"));
+      });
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("copy-recipient-address-1"));
+      });
+
+      expect(writeText).toHaveBeenNthCalledWith(2, addrB);
+      expect(screen.queryByTestId("copy-tooltip-0")).toBeNull();
+      expect(screen.getByTestId("copy-tooltip-1")).toHaveTextContent("Copied!");
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId("copy-tooltip-1")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.queryByTestId("copy-tooltip-1")).toBeNull();
+    });
+
+    it("handles clipboard permission denial gracefully without showing 'Copied!'", async () => {
+      const writeText = vi.fn().mockRejectedValue(new DOMException("Permission denied", "NotAllowedError"));
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+        writable: true,
+      });
+
+      const addrA = "G" + "A".repeat(55);
+      render(
+        <BatchConfirmDialog
+          {...baseProps}
+          recipients={[{ address: addrA, amount: "10" }]}
+        />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("copy-recipient-address-0"));
+      });
+
+      expect(writeText).toHaveBeenCalledWith(addrA);
+      expect(screen.queryByText("Copied!")).toBeNull();
+      expect(screen.getByTestId("copy-live-region").textContent).toContain("Failed to copy address");
+    });
+
+    it("handles missing navigator.clipboard gracefully", async () => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+
+      const addrA = "G" + "A".repeat(55);
+      render(
+        <BatchConfirmDialog
+          {...baseProps}
+          recipients={[{ address: addrA, amount: "10" }]}
+        />
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("copy-recipient-address-0"));
+      });
+
+      expect(screen.queryByText("Copied!")).toBeNull();
+      expect(screen.getByTestId("copy-live-region").textContent).toContain("Failed to copy address");
+    });
   });
 });

@@ -329,3 +329,115 @@ describe("ScheduledPaymentsList", () => {
     expect(deleteCall).toBeTruthy();
   });
 });
+
+// ── ScheduledPaymentsList search ──────────────────────────────
+
+const SEARCH_ROWS = [
+  {
+    id: "s1",
+    amount: "100",
+    assetCode: "XLM",
+    destAddress: RECIPIENT,
+    memo: "Payout",
+    scheduledAt: "2099-01-01T10:00:00.000Z",
+    status: "SCHEDULED",
+  },
+  {
+    id: "s2",
+    amount: "25",
+    assetCode: "XLM",
+    destAddress: PUBLIC_KEY,
+    memo: "Rent",
+    scheduledAt: "2099-02-01T10:00:00.000Z",
+    status: "SCHEDULED",
+  },
+  {
+    id: "s3",
+    amount: "5",
+    assetCode: "XLM",
+    destAddress: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+    scheduledAt: "2099-03-01T10:00:00.000Z",
+    status: "EXECUTED",
+  },
+];
+
+function mockScheduledRows(rows: unknown[]) {
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    const u = String(url);
+    if (u === "/api/csrf") {
+      return Promise.resolve(jsonResponse(200, { token: "test-token" }));
+    }
+    if (u === "/api/scheduled" && (!init?.method || init.method === "GET")) {
+      return Promise.resolve(
+        jsonResponse(200, { success: true, data: rows, meta: {} })
+      );
+    }
+    return Promise.resolve(
+      jsonResponse(200, { success: true, data: [], meta: {} })
+    );
+  });
+}
+
+describe("ScheduledPaymentsList search", () => {
+  it("filters by memo text", async () => {
+    mockScheduledRows(SEARCH_ROWS);
+    renderWithClient(<ScheduledPaymentsList />);
+    expect(await screen.findByText("100.00 XLM")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search scheduled payments"), {
+      target: { value: "payout" },
+    });
+
+    expect(screen.getByText("100.00 XLM")).toBeInTheDocument();
+    expect(screen.queryByText("25.00 XLM")).not.toBeInTheDocument();
+    expect(screen.getByText("1 of 3")).toBeInTheDocument();
+  });
+
+  it("filters by recipient address, ignoring case", async () => {
+    mockScheduledRows(SEARCH_ROWS);
+    renderWithClient(<ScheduledPaymentsList />);
+    expect(await screen.findByText("25.00 XLM")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search scheduled payments"), {
+      target: { value: RECIPIENT.slice(0, 10).toLowerCase() },
+    });
+
+    expect(screen.getByText("100.00 XLM")).toBeInTheDocument();
+    expect(screen.queryByText("25.00 XLM")).not.toBeInTheDocument();
+    expect(screen.queryByText("5.00 XLM")).not.toBeInTheDocument();
+  });
+
+  it("clears the search and restores every payment", async () => {
+    mockScheduledRows(SEARCH_ROWS);
+    renderWithClient(<ScheduledPaymentsList />);
+    expect(await screen.findByText("25.00 XLM")).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Search scheduled payments");
+    fireEvent.change(input, { target: { value: "rent" } });
+    expect(screen.queryByText("100.00 XLM")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    expect(screen.getByText("100.00 XLM")).toBeInTheDocument();
+    expect(screen.getByText("25.00 XLM")).toBeInTheDocument();
+    expect(screen.getByText("5.00 XLM")).toBeInTheDocument();
+    expect(screen.getByText("3 upcoming")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Clear search" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an empty state when nothing matches", async () => {
+    mockScheduledRows(SEARCH_ROWS);
+    renderWithClient(<ScheduledPaymentsList />);
+    expect(await screen.findByText("100.00 XLM")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search scheduled payments"), {
+      target: { value: "zzz" },
+    });
+
+    expect(screen.getByText("No matching payments")).toBeInTheDocument();
+    expect(screen.getByText("0 of 3")).toBeInTheDocument();
+    expect(screen.queryByText("100.00 XLM")).not.toBeInTheDocument();
+  });
+});

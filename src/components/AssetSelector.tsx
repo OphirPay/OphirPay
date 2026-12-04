@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { TrustlineModal } from "@/components/wallet/TrustlineModal";
 import { useXlmPrice } from "@/hooks/usePrice";
@@ -147,6 +147,27 @@ export function AssetSelector({
   // Absent/`null` entries fall back to the built-in display name.
   const [metadata, setMetadata] = useState<Record<string, ClientAssetMetadata | null>>({});
 
+  // ── Keyboard navigation + screen-reader support (issue #1893) ──
+  // The popup follows the ARIA combobox/listbox pattern: focus stays in the
+  // search field, `aria-activedescendant` points at the highlighted option,
+  // and each option is a `role="option"` that is not tabbable.
+  const listboxId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  // Index into `visibleAssets` of the highlighted option; -1 means none.
+  const [activeIndex, setActiveIndex] = useState(-1);
+  // Polite live-region text so the chosen asset is announced even though focus
+  // never leaves the trigger button.
+  const [announcement, setAnnouncement] = useState("");
+
+  /** Dismiss the popup, optionally handing focus back to the trigger. */
+  const closeMenu = useCallback((restoreFocus = false) => {
+    setOpen(false);
+    setActiveIndex(-1);
+    if (restoreFocus) triggerRef.current?.focus();
+  }, []);
+
   const balanceGeneration = useRef(0);
   const fetchBalances = useCallback(async () => {
     if (!publicKey) return;
@@ -239,7 +260,7 @@ export function AssetSelector({
     }
 
     onSelect(asset);
-    setOpen(false);
+    closeMenu(true);
   };
 
   /**
@@ -261,9 +282,9 @@ export function AssetSelector({
       }));
       onSelect(createdAsset);
       await fetchBalances();
-      setOpen(false);
+      closeMenu(true);
     },
-    [onSelect, fetchBalances],
+    [onSelect, fetchBalances, closeMenu],
   );
 
   const balance = findAssetBalance(balances, selectedAsset);
@@ -287,11 +308,144 @@ export function AssetSelector({
 
   const visibleAssets = filterAssets(assets, query, labelFor);
 
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
+
+  const openMenu = (index: number) => {
+    if (disabled) return;
+    setActiveIndex(visibleAssets.length === 0 ? -1 : index);
+    setOpen(true);
+  };
+
+  const moveActive = (delta: number) => {
+    if (visibleAssets.length === 0) return;
+    setActiveIndex((prev) => {
+      const next = prev < 0 ? (delta > 0 ? 0 : visibleAssets.length - 1) : prev + delta;
+      if (next < 0) return visibleAssets.length - 1;
+      if (next >= visibleAssets.length) return 0;
+      return next;
+    });
+  };
+
+  const selectActive = () => {
+    const asset = activeIndex >= 0 ? visibleAssets[activeIndex] : undefined;
+    if (!asset) return;
+    setAnnouncement(`${asset.code} selected`);
+    void handleSelect(asset);
+  };
+
+  /**
+   * Keep Tab inside the open popup until it is dismissed (issue #1893).
+   * Only the search field and real actions are tab stops; options are reached
+   * with the arrow keys instead, per the combobox pattern.
+   */
+  const trapTab = (event: KeyboardEvent) => {
+    const popup = popupRef.current;
+    if (!popup) return;
+    const stops = Array.from(
+      popup.querySelectorAll<HTMLElement>(
+        'input:not([disabled]), button:not([disabled]):not([role="option"])',
+      ),
+    );
+    if (stops.length === 0) return;
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    const inside = !!active && popup.contains(active);
+    if (event.shiftKey && (!inside || active === first)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (!inside || active === last)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) openMenu(event.key === "ArrowUp" ? visibleAssets.length - 1 : 0);
+      else moveActive(event.key === "ArrowUp" ? -1 : 1);
+    } else if ((event.key === "Enter" || event.key === " ") && open) {
+      event.preventDefault();
+      selectActive();
+    } else if (event.key === "Escape" && open) {
+      event.preventDefault();
+      closeMenu(true);
+    }
+  };
+
+  const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        moveActive(1);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        moveActive(-1);
+        break;
+      case "Home":
+        if (visibleAssets.length > 0) {
+          event.preventDefault();
+          setActiveIndex(0);
+        }
+        break;
+      case "End":
+        if (visibleAssets.length > 0) {
+          event.preventDefault();
+          setActiveIndex(visibleAssets.length - 1);
+        }
+        break;
+      case "Enter":
+        event.preventDefault();
+        if (activeIndex >= 0) selectActive();
+        break;
+      case "Escape":
+        event.preventDefault();
+        closeMenu(true);
+        break;
+      case "Tab":
+        trapTab(event);
+        break;
+      default:
+        break;
+    }
+  };
+
+  // Re-anchor the highlight on the first match whenever the filter changes.
+  useEffect(() => {
+    setActiveIndex(visibleAssets.length === 0 ? -1 : 0);
+    // `visibleAssets` is derived from `query`; depending on the array would
+    // also reset the highlight whenever async metadata resolves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  // Focus the search field as soon as the popup opens, so typing and the
+  // arrow keys work without an extra click.
+  useEffect(() => {
+    if (!open) return;
+    searchRef.current?.focus();
+  }, [open]);
+
+  // Keep the highlighted row visible while arrowing through a long list.
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    document
+      .getElementById(`${listboxId}-option-${activeIndex}`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, listboxId]);
+
   return (
     <div className={cn("relative", className)}>
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => !disabled && setOpen(!open)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listboxId : undefined}
+        onKeyDown={handleTriggerKeyDown}
+        onClick={() => (open ? closeMenu(true) : openMenu(0))}
         disabled={disabled}
         className={cn(
           "w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm transition-colors",
@@ -335,17 +489,35 @@ export function AssetSelector({
         </span>
       </button>
 
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="asset-selector-announcement"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
+
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in">
+          <div className="fixed inset-0 z-10" onClick={() => closeMenu(true)} />
+          <div
+            ref={popupRef}
+            className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in">
             <div className="px-3 pt-2 pb-1">
               <input
+                ref={searchRef}
                 type="search"
+                role="combobox"
+                aria-expanded={open}
+                aria-controls={listboxId}
+                aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
+                aria-autocomplete="list"
+                aria-label="Search assets"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleSearchKeyDown}
                 placeholder="Search by code or issuer"
-                aria-label="Search assets"
                 autoComplete="off"
                 spellCheck={false}
                 className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ophir-500"
@@ -361,86 +533,98 @@ export function AssetSelector({
               </p>
             )}
 
-            {visibleAssets.map((asset) => {
-              const bal = findAssetBalance(balances, asset);
-              const key = `${asset.code}:${asset.issuer}`;
-              const tl = trustlineStatus[key];
+            <div role="listbox" id={listboxId} aria-label="Assets">
+              {visibleAssets.map((asset, index) => {
+                const bal = findAssetBalance(balances, asset);
+                const key = `${asset.code}:${asset.issuer}`;
+                const tl = trustlineStatus[key];
+                const isSelected =
+                  selectedAsset.code === asset.code &&
+                  selectedAsset.issuer === asset.issuer;
 
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  data-testid="asset-option"
-                  onClick={() => handleSelect(asset)}
-                  className={cn(
-                    "w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors",
-                    selectedAsset.code === asset.code &&
-                      selectedAsset.issuer === asset.issuer &&
-                      "bg-ophir-50 dark:bg-ophir-950/20",
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <AssetMark
-                      code={asset.code}
-                      image={metadata[key]?.image}
-                      className="w-6 h-6"
-                    />
-                    <div className="text-left">
-                      <span className="text-gray-900 dark:text-white font-medium">
-                        {asset.code}
-                      </span>
-                      <span
-                        className="block text-xs text-gray-400"
-                        // The issuer is available on demand (hover/focus) when
-                        // no human-readable metadata could be resolved.
-                        title={asset.issuer ?? undefined}
-                      >
-                        {labelFor(asset)}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
-                      {bal}
-                    </span>
-                    {asset.type !== "native" &&
-                      (tl?.checking ? (
-                        <span className="block text-xs text-gray-400">
-                          checking...
+                return (
+                  <button
+                    key={key}
+                    id={optionId(index)}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    tabIndex={-1}
+                    data-testid="asset-option"
+                    onMouseEnter={() => setActiveIndex(index)}
+                    // Keep focus in the search field: activation is via
+                    // aria-activedescendant, not per-option focus.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => handleSelect(asset)}
+                    className={cn(
+                      "w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors",
+                      index === activeIndex && "bg-gray-50 dark:bg-gray-700",
+                      isSelected && "bg-ophir-50 dark:bg-ophir-950/20",
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <AssetMark
+                        code={asset.code}
+                        image={metadata[key]?.image}
+                        className="w-6 h-6"
+                      />
+                      <div className="text-left">
+                        <span className="text-gray-900 dark:text-white font-medium">
+                          {asset.code}
                         </span>
-                      ) : tl?.state === "missing" ? (
-                        // Warning badge: a missing trustline is actionable, not
-                        // merely a status, so it reads as a badge the user can
-                        // act on below rather than a grey footnote.
-                        <span className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                          Trustline Required
-                        </span>
-                      ) : (
                         <span
-                          className={cn(
-                            "block text-xs",
-                            tl?.state === "authorized"
-                              ? "text-green-500"
-                              : tl?.state === "frozen" || tl?.state === "unauthorized"
-                                ? "text-red-500"
-                                : "text-gray-400",
-                          )}
+                          className="block text-xs text-gray-400"
+                          // The issuer is available on demand (hover/focus) when
+                          // no human-readable metadata could be resolved.
+                          title={asset.issuer ?? undefined}
                         >
-                          {tl?.state === "authorized"
-                            ? "✓ authorized"
-                            : tl?.state === "frozen"
-                              ? "frozen"
-                              : tl?.state === "unauthorized"
-                                ? "not authorized"
-                                : tl?.state === "unavailable"
-                                  ? "status unavailable"
-                                  : ""}
+                          {labelFor(asset)}
                         </span>
-                      ))}
-                  </div>
-                </button>
-              );
-            })}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {bal}
+                      </span>
+                      {asset.type !== "native" &&
+                        (tl?.checking ? (
+                          <span className="block text-xs text-gray-400">
+                            checking...
+                          </span>
+                        ) : tl?.state === "missing" ? (
+                          // Warning badge: a missing trustline is actionable, not
+                          // merely a status, so it reads as a badge the user can
+                          // act on below rather than a grey footnote.
+                          <span className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                            Trustline Required
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "block text-xs",
+                              tl?.state === "authorized"
+                                ? "text-green-500"
+                                : tl?.state === "frozen" || tl?.state === "unauthorized"
+                                  ? "text-red-500"
+                                  : "text-gray-400",
+                            )}
+                          >
+                            {tl?.state === "authorized"
+                              ? "✓ authorized"
+                              : tl?.state === "frozen"
+                                ? "frozen"
+                                : tl?.state === "unauthorized"
+                                  ? "not authorized"
+                                  : tl?.state === "unavailable"
+                                    ? "status unavailable"
+                                    : ""}
+                          </span>
+                        ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
 
             {selectedAsset.type !== "native" && selectedAsset.issuer && trustlineStatus[`${selectedAsset.code}:${selectedAsset.issuer}`]?.state && (
               <div className="border-t border-gray-100 dark:border-gray-700 mt-1 px-4 py-3">

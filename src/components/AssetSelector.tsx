@@ -143,6 +143,8 @@ export function AssetSelector({
   const [trustlineAsset, setTrustlineAsset] = useState<AssetInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const listRef = useRef<HTMLDivElement>(null);
   // Issuer-supplied display metadata (issue #824), keyed by `code:issuer`.
   // Absent/`null` entries fall back to the built-in display name.
   const [metadata, setMetadata] = useState<Record<string, ClientAssetMetadata | null>>({});
@@ -266,6 +268,16 @@ export function AssetSelector({
     [onSelect, fetchBalances],
   );
 
+  const handleAssetListKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (!open || visibleAssets.length === 0) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); setHighlightedIndex((p) => (p + 1) % visibleAssets.length); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); setHighlightedIndex((p) => (p - 1 + visibleAssets.length) % visibleAssets.length); }
+      else if (e.key === "Enter") { e.preventDefault(); if (highlightedIndex >= 0 && highlightedIndex < visibleAssets.length) handleSelect(visibleAssets[highlightedIndex]); }
+      else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+    },
+    [open, visibleAssets, highlightedIndex, handleSelect]
+  );
   const balance = findAssetBalance(balances, selectedAsset);
   const { price } = useXlmPrice({ enabled: !!publicKey && selectedAsset.type === "native" });
   const usdc = STELLAR_NETWORK === "PUBLIC" ? USDC_MAINNET : USDC_TESTNET;
@@ -338,7 +350,7 @@ export function AssetSelector({
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in">
+          <div ref={listRef} role="listbox" aria-label="Available assets" tabIndex={0} onKeyDown={handleAssetListKeyDown} className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in focus:outline-none focus:ring-2 focus:ring-ophir-500">
             <div className="px-3 pt-2 pb-1">
               <input
                 type="search"
@@ -361,7 +373,7 @@ export function AssetSelector({
               </p>
             )}
 
-            {visibleAssets.map((asset) => {
+            {visibleAssets.map((asset, i) => {
               const bal = findAssetBalance(balances, asset);
               const key = `${asset.code}:${asset.issuer}`;
               const tl = trustlineStatus[key];
@@ -370,10 +382,13 @@ export function AssetSelector({
                 <button
                   key={key}
                   type="button"
+                  role="option"
+                  aria-selected={selectedAsset.code === asset.code && selectedAsset.issuer === asset.issuer}
                   data-testid="asset-option"
                   onClick={() => handleSelect(asset)}
                   className={cn(
-                    "w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors",
+                    "w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors focus:outline-none",
+                    highlightedIndex === i && "bg-gray-100 dark:bg-gray-700 ring-2 ring-inset ring-ophir-500",
                     selectedAsset.code === asset.code &&
                       selectedAsset.issuer === asset.issuer &&
                       "bg-ophir-50 dark:bg-ophir-950/20",

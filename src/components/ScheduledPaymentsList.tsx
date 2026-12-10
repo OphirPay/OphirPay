@@ -1,7 +1,7 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useToast } from "@/components/ui/Toast";
 import { useApiMutation,useApiQuery } from "@/hooks/useApiQuery";
@@ -55,6 +55,8 @@ export default function ScheduledPaymentsList() {
   const [explorer, setExplorer] = useState<StellarExplorerId>(() =>
     getPreferredStellarExplorer()
   );
+  // #1895: client-side search filter state (matches recipient address or memo)
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   useEffect(() => {
     setExplorer(getPreferredStellarExplorer());
@@ -80,6 +82,17 @@ export default function ScheduledPaymentsList() {
 
   const payments = Array.isArray(data) ? data : [];
 
+  // #1895: filter payments by recipient address or memo text (case-insensitive)
+  const filteredPayments = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return payments;
+    return payments.filter((payment) => {
+      const matchesAddress = payment.destAddress.toLowerCase().includes(query);
+      const matchesMemo = (payment.memo || "").toLowerCase().includes(query);
+      return matchesAddress || matchesMemo;
+    });
+  }, [payments, searchQuery]);
+
   const handleCancel = async (id: string) => {
     try {
       await cancelMutation.mutateAsync({ id });
@@ -102,6 +115,35 @@ export default function ScheduledPaymentsList() {
         )}
       </div>
 
+      {/* #1895: search input to filter by recipient address or memo */}
+      {!isLoading && payments.length > 0 && (
+        <div className="relative mb-4">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by recipient address or memo..."
+            data-testid="scheduled-payments-search"
+            aria-label="Search scheduled payments by recipient address or memo"
+            className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2 pr-9 text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              data-testid="scheduled-payments-search-clear"
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="space-y-2">
           {[1, 2].map((i) => (
@@ -116,9 +158,13 @@ export default function ScheduledPaymentsList() {
           No scheduled payments yet. Use the schedule toggle above to send at
           a future date.
         </p>
+      ) : filteredPayments.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400" data-testid="scheduled-payments-empty">
+          No scheduled payments match "${searchQuery}".
+        </p>
       ) : (
         <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-          {payments.map((payment) => (
+          {filteredPayments.map((payment) => (
             <li
               key={payment.id}
               className="flex items-center justify-between gap-3 py-3"

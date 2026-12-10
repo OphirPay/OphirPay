@@ -1,6 +1,7 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
+import { useState, useCallback } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { formatAmount, shortenAddress } from "@/lib/utils";
@@ -30,6 +31,7 @@ interface BatchConfirmDialogProps {
 }
 
 const MAX_VISIBLE = 5;
+const COPY_FEEDBACK_MS = 2000;
 
 export function BatchConfirmDialog({
   open,
@@ -45,6 +47,27 @@ export function BatchConfirmDialog({
   const visibleRecipients = recipients.slice(0, MAX_VISIBLE);
   const remainingCount = recipients.length - MAX_VISIBLE;
   const feeXlm = formatAmount(parseFloat(estimatedFee) / 10000000, "XLM");
+
+  // Track which recipient index was last copied (for tooltip feedback)
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  // Screen-reader announcement for the copy action (aria-live)
+  const [copyAnnouncement, setCopyAnnouncement] = useState<string>("");
+
+  const handleCopy = useCallback(async (address: string, index: number) => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopiedIndex(index);
+      setCopyAnnouncement("Address copied to clipboard");
+      // Fade the tooltip after 2 seconds
+      window.setTimeout(() => {
+        setCopiedIndex((current) => (current === index ? null : current));
+      }, COPY_FEEDBACK_MS);
+    } catch {
+      // Clipboard permission denied or unavailable — fail gracefully without throwing
+      setCopyAnnouncement("Unable to copy address");
+      window.setTimeout(() => setCopyAnnouncement(""), COPY_FEEDBACK_MS);
+    }
+  }, []);
 
   return (
     <Modal open={open} onClose={onCancel} title="Confirm Batch Payment" size="md">
@@ -114,9 +137,35 @@ export function BatchConfirmDialog({
                 key={i}
                 className="flex items-center justify-between px-3 py-2.5 sm:py-2 bg-white dark:bg-gray-900"
               >
-                <span className="text-xs font-mono text-gray-700 dark:text-gray-300 truncate">
-                  {shortenAddress(r.address, 8)}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(r.address, i)}
+                  data-testid={"recipient-copy-" + i}
+                  aria-label={"Copy recipient address " + shortenAddress(r.address, 8)}
+                  className="relative inline-flex items-center gap-1.5 text-xs font-mono text-gray-700 dark:text-gray-300 truncate hover:text-gray-900 dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+                >
+                  <span className="truncate">{shortenAddress(r.address, 8)}</span>
+                  <svg
+                    className="h-3.5 w-3.5 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  {copiedIndex === i && (
+                    <span
+                      role="tooltip"
+                      data-testid={"copy-tooltip-" + i}
+                      className="absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 dark:bg-gray-100 px-2 py-1 text-[10px] font-sans text-white dark:text-gray-900 shadow"
+                    >
+                      Copied!
+                    </span>
+                  )}
+                </button>
                 <span className="text-xs font-mono font-semibold text-gray-900 dark:text-white ml-3">
                   {formatAmount(parseFloat(r.amount), "XLM")}
                 </span>
@@ -146,6 +195,11 @@ export function BatchConfirmDialog({
           </Button>
         </div>
       </div>
+
+      {/* Screen-reader live region for copy feedback */}
+      <span aria-live="polite" className="sr-only">
+        {copyAnnouncement}
+      </span>
     </Modal>
   );
 }

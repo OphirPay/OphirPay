@@ -23,15 +23,24 @@ const client = new OphirPayClient({
   apiKey: process.env.OPHIRPAY_API_KEY,
 });
 
-const payment = await client.createPayment({
-  recipient: "G...",
-  amount: 25,
-  assetCode: "XLM",
-});
+const idempotencyKey = crypto.randomUUID();
+const payment = await client.createPayment(
+  {
+    sourceAccountId: "GACZ7ZELCUC5YGJ6JHIVLEZNR3XKYKOVUWD6H3IRFPRZMALNUYJZQM2U",
+    destAddress: "GACNKEDGJYLLVQDXWYEEPB47Y3JEV5JNZ3RQANTJIVKKEOXX4NC4YWHU",
+    amount: 25,
+    assetCode: "XLM",
+  },
+  { idempotencyKey },
+);
 
 const batch = await client.createBatch({ recipients: [/* … */] });
 const status = await client.getPayment(payment.id);
 ```
+
+Keep the idempotency key with the payment request and reuse it when retrying
+the same request after a timeout. Omitting the key makes the client generate
+a fresh one for each call. Use a new key for each distinct payment.
 
 `baseUrl` defaults to `OPHIRPAY_BASE_URL` (or `http://localhost:3000`) and
 `apiKey` to `OPHIRPAY_API_KEY`, so CI only needs to set the environment.
@@ -65,7 +74,12 @@ npm run generate:sdk -- --check   # fail if the committed output is stale (CI)
 ```ts
 import type { ApiRequestBodies, ApiResponseBodies, ApiHeaderParams } from "@ophirpay/client";
 
-const body: ApiRequestBodies["postApiPayments"] = { amount: 25, assetCode: "XLM" };
+const body: ApiRequestBodies["postApiPayments"] = {
+  sourceAccountId: "GACZ7ZELCUC5YGJ6JHIVLEZNR3XKYKOVUWD6H3IRFPRZMALNUYJZQM2U",
+  destAddress: "GACNKEDGJYLLVQDXWYEEPB47Y3JEV5JNZ3RQANTJIVKKEOXX4NC4YWHU",
+  amount: 25,
+  assetCode: "XLM",
+};
 type Created = ApiResponseBodies["postApiPayments"]["201"];
 const headers: ApiHeaderParams["postApiBatches"] = { "Idempotency-Key": crypto.randomUUID() };
 ```

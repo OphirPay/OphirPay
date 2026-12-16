@@ -160,7 +160,9 @@ mod contract_stream_tests {
         let contract_id = env.register(OphirPayContract, ());
         let client = OphirPayContractClient::new(&env, &contract_id);
         client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        env.as_contract(&contract_id, || {
+            env.storage().instance().set(&TIMELOCK_ENABLED, &false);
+        });
 
         let total_deposit = 10_000_000i128;
         token_admin_client.mint(&creator, &total_deposit);

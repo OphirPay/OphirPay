@@ -39,7 +39,7 @@ impl<'a> TestFixture<'a> {
         let contract_id = env.register(OphirPayContract, ());
         let client = OphirPayContractClient::new(&env, &contract_id);
         client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         TestFixture {
             env,
@@ -66,6 +66,14 @@ impl<'a> TestFixture<'a> {
 }
 
 /// Read a per-asset fee from a `MultiAssetBatchResult` vector.
+fn disable_timelock_for_setup(env: &Env, contract_id: &Address) {
+    env.as_contract(contract_id, || {
+        env.storage()
+            .instance()
+            .set(&ophirpay_contract::TIMELOCK_ENABLED, &false);
+    });
+}
+
 fn fee_for(fees: &Vec<AssetFeeTotal>, asset: &Address) -> i128 {
     for index in 0..fees.len() {
         let entry = fees.get(index).unwrap();

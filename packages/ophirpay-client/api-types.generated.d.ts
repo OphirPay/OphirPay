@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 107 operations and 24 component schemas from
+// 107 operations and 27 component schemas from
 // the committed OpenAPI document. Regenerate after editing the spec.
 
 // ── Component schemas ─────────────────────────────────────────
@@ -17,6 +17,41 @@ export interface AssetMetadata {
   homeDomain?: string | null;
   source?: "toml" | "cache" | "fallback";
   fetchedAt?: string;
+}
+
+export interface BatchDetailItem {
+  id?: string;
+  amount?: string;
+  assetCode?: string;
+  status?: "pending" | "sent" | "failed";
+  memo?: string;
+  errorMessage?: string;
+}
+
+export interface BatchDetailResponse {
+  success?: true;
+  data?: {
+    id?: string;
+    userId?: string;
+    name?: string;
+    description?: string | null;
+    status?: "CREATED" | "PROCESSING" | "COMPLETED" | "PARTIALLY_COMPLETED" | "FAILED";
+    createdAt?: string;
+    updatedAt?: string;
+    items?: Array<BatchDetailItem>;
+    progress?: BatchProgress;
+  };
+  meta?: {
+    timestamp?: string;
+  };
+}
+
+export interface BatchProgress {
+  total?: number;
+  pending?: number;
+  sent?: number;
+  failed?: number;
+  percentComplete?: number;
 }
 
 export interface BatchResponse {
@@ -618,7 +653,7 @@ export interface ApiResponseBodies {
     "401": ErrorResponse;
   };
   getApiBatchesId: {
-    "200": unknown;
+    "200": BatchDetailResponse;
     "404": ErrorResponse;
   };
   getApiBatchesSummary: {

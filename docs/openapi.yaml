@@ -1039,6 +1039,10 @@ paths:
       responses:
         "200":
           description: Batch details with child payments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetailResponse"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -3335,6 +3339,56 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PaymentResponse"
+
+    BatchDetailItem:
+      type: object
+      properties:
+        id: { type: string }
+        amount:
+          type: string
+          description: Exact decimal amount serialised as a string (never a float)
+        assetCode: { type: string }
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        memo: { type: string }
+        errorMessage: { type: string }
+
+    BatchProgress:
+      type: object
+      properties:
+        total: { type: integer }
+        pending: { type: integer }
+        sent: { type: integer }
+        failed: { type: integer }
+        percentComplete: { type: integer }
+
+    BatchDetailResponse:
+      type: object
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            id: { type: string }
+            userId: { type: string }
+            name: { type: string }
+            description: { type: [string, "null"] }
+            status:
+              type: string
+              enum: [CREATED, PROCESSING, COMPLETED, PARTIALLY_COMPLETED, FAILED]
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/BatchDetailItem"
+            progress:
+              $ref: "#/components/schemas/BatchProgress"
+        meta:
+          type: object
+          properties:
+            timestamp: { type: string, format: date-time }
 
     BulkCancelBatchResponse:
       type: object

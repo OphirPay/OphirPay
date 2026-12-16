@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 107 operations and 24 component schemas from
+// 105 operations and 24 component schemas from
 // the committed OpenAPI document. Regenerate after editing the spec.
 
 // ── Component schemas ─────────────────────────────────────────
@@ -321,7 +321,6 @@ export interface ApiRequestBodies {
   getApiBatches: undefined;
   getApiBatchesId: undefined;
   getApiBatchesSummary: undefined;
-  getApiContacts: undefined;
   getApiContracts: undefined;
   getApiCron: undefined;
   getApiCsrf: undefined;
@@ -396,13 +395,6 @@ export interface ApiRequestBodies {
     };
   postApiBatches: CreateBatchRequest;
   postApiBatchesId: undefined;
-  postApiContacts: {
-      name?: string;
-      label?: string;
-      address?: string;
-      publicKey?: string;
-      memo?: string;
-    };
   postApiCron: undefined;
   postApiCspReport: undefined;
   postApiEscrows: {
@@ -623,13 +615,6 @@ export interface ApiResponseBodies {
   };
   getApiBatchesSummary: {
     "200": unknown;
-    "401": ErrorResponse;
-  };
-  getApiContacts: {
-    "200": {
-      success?: boolean;
-      data?: Array<Record<string, unknown>>;
-    };
     "401": ErrorResponse;
   };
   getApiContracts: {
@@ -939,14 +924,6 @@ export interface ApiResponseBodies {
     "401": ErrorResponse;
     "404": ErrorResponse;
   };
-  postApiContacts: {
-    "201": {
-      success?: boolean;
-      data?: Record<string, unknown>;
-    };
-    "400": ErrorResponse;
-    "401": ErrorResponse;
-  };
   postApiCron: {
     "200": unknown;
     "401": ErrorResponse;
@@ -1168,7 +1145,6 @@ export interface ApiPathParams {
     id: string;
   };
   getApiBatchesSummary: Record<string, never>;
-  getApiContacts: Record<string, never>;
   getApiContracts: Record<string, never>;
   getApiCron: Record<string, never>;
   getApiCsrf: Record<string, never>;
@@ -1255,7 +1231,6 @@ export interface ApiPathParams {
   postApiBatchesId: {
     id: string;
   };
-  postApiContacts: Record<string, never>;
   postApiCron: Record<string, never>;
   postApiCspReport: Record<string, never>;
   postApiEscrows: Record<string, never>;
@@ -1360,7 +1335,6 @@ export interface ApiQueryParams {
   getApiBatchesSummary: {
     drillDown?: boolean;
   };
-  getApiContacts: Record<string, never>;
   getApiContracts: Record<string, never>;
   getApiCron: Record<string, never>;
   getApiCsrf: Record<string, never>;
@@ -1473,7 +1447,6 @@ export interface ApiQueryParams {
   postApiAuthSession: Record<string, never>;
   postApiBatches: Record<string, never>;
   postApiBatchesId: Record<string, never>;
-  postApiContacts: Record<string, never>;
   postApiCron: Record<string, never>;
   postApiCspReport: Record<string, never>;
   postApiEscrows: Record<string, never>;
@@ -1527,7 +1500,6 @@ export interface ApiHeaderParams {
   getApiBatches: Record<string, never>;
   getApiBatchesId: Record<string, never>;
   getApiBatchesSummary: Record<string, never>;
-  getApiContacts: Record<string, never>;
   getApiContracts: Record<string, never>;
   getApiCron: Record<string, never>;
   getApiCsrf: Record<string, never>;
@@ -1587,7 +1559,6 @@ export interface ApiHeaderParams {
     "Idempotency-Key": string;
   };
   postApiBatchesId: Record<string, never>;
-  postApiContacts: Record<string, never>;
   postApiCron: Record<string, never>;
   postApiCspReport: Record<string, never>;
   postApiEscrows: {

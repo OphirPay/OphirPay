@@ -308,6 +308,8 @@ pub enum TimelockAction {
     GrantRole(RoleGrantAction),
     GovernanceConfig(GovernanceConfig),
     SpendingLimit(SpendingLimitAction),
+    /// Disable the admin timelock through the 24h delay.
+    SetTimelockEnabled(bool),
 }
 
 /// A timelocked admin action. Proposed now, executable after `unlocks_at`.

@@ -327,6 +327,26 @@ Pure function: computes `amount * fee_bps / 10_000` (integer math).
 
 ## Timelock
 
+### `set_timelock_enabled(caller: Address, enabled: bool) -> Result<Option<u64>, PaymentError>`
+
+Enables or disables the 24h admin timelock.
+
+- Enabling (`true`) takes effect immediately and returns `None`.
+- Disabling (`false`) while the timelock is on queues a
+  `TimelockAction::SetTimelockEnabled(false)` action for the standard 24h delay
+  and returns `Some(action_id)`. The timelock stays enabled until that action is
+  executed via `execute_timelocked_action`; admin setters remain queued in the
+  meantime.
+- **Access:** owner-only (`caller.require_auth()` + `require_owner`).
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+
+### `is_timelock_enabled() -> bool`
+
+Returns whether admin setters are currently routed through the 24h timelock
+(defaults to `true`).
+
+- **Access:** public read.
+
 ### `propose_timelocked_action(caller: Address, action_type: String, target: String, data: String) -> Result<u64, PaymentError>`
 
 Queues a timelocked action; returns the action ID.

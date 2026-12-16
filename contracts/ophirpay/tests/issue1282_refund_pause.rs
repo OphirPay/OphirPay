@@ -20,6 +20,14 @@ use soroban_sdk::{token, Address, Env, String};
 /// Numeric pause-scope id for `PauseScope::Refunds` (see `parse_pause_scope`).
 const REFUNDS_SCOPE: u32 = 4;
 
+fn disable_timelock_for_setup(env: &Env, contract_id: &Address) {
+    env.as_contract(contract_id, || {
+        env.storage()
+            .instance()
+            .set(&ophirpay_contract::TIMELOCK_ENABLED, &false);
+    });
+}
+
 struct Fixture<'a> {
     env: Env,
     contract_id: Address,
@@ -51,7 +59,7 @@ impl<'a> Fixture<'a> {
 
         let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         Fixture {
             env,

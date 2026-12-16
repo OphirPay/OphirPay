@@ -219,6 +219,10 @@ it after the window.
 | `grant_role(grantee, role)` | RBAC grant                |
 | `configure_governance(...)` | Governance parameters     |
 | `set_spending_limit(...)`   | Per-user spending limits  |
+| `set_timelock_enabled(false)` | Disable the admin timelock (returns action id) |
+
+`set_timelock_enabled(true)` is the exception: re-enabling the timelock is
+immediate so protective controls can always be restored without delay.
 
 `revoke_role`, the pause controls (§1, §3), `set_emitter`, and
 `emergency_withdraw` are **not** timelocked — defensive actions must be
@@ -266,22 +270,37 @@ stellar contract invoke \
 submit it once the delay has elapsed, and the contract enforces the rest.
 Monitor pending actions — that is the whole point of the window.
 
-### 4.3 Disabling the timelock (dangerous)
+### 4.3 Disabling the timelock (dangerous, timelocked)
 
 ```bash
 # Inspect (read-only)
 stellar contract invoke --id "$OPHIRPAY" --network "$NET" -- is_timelock_enabled
 
-# Disable — owner-only, takes effect immediately
+# Disable — owner-only, queues a 24h timelocked action and returns its id.
+# is_timelock_enabled() stays true until the action is executed.
 stellar contract invoke \
   --id "$OPHIRPAY" --source-account "$OWNER" --network "$NET" \
   -- set_timelock_enabled --caller "$OWNER" --enabled false
+
+# Inspect the queued disable, then execute after unlocks_at (permissionless)
+stellar contract invoke --id "$OPHIRPAY" --network "$NET" \
+  -- get_timelocked_action --action_id <ID>
+stellar contract invoke --id "$OPHIRPAY" --network "$NET" \
+  -- execute_timelocked_action --action_id <ID>
 ```
 
-Disabling applies sensitive setters immediately and is meant only for a
-migration window. The change is recorded in the audit log
-(`timelock_toggled`). Re-enable it as soon as the migration is done, and treat
-an unexpected `false` as a compromised-owner indicator.
+Disabling while the timelock is on no longer takes effect immediately: the
+owner only queues a `SetTimelockEnabled(false)` action and the timelock stays
+active (so `set_fee_config`, `set_multisig_config`, `grant_role`,
+`configure_governance`, and `set_spending_limit` remain queued) until it is
+executed after the 24-hour delay. Cancel a suspicious pending disable with
+`cancel_timelocked_action`.
+
+When executed, disabling applies sensitive setters immediately and is meant
+only for a migration window. The change is recorded in the audit log
+(`timelock_toggled`). Re-enable it as soon as the migration is done (enabling
+is immediate), and treat an unexpected `false` or an unexpected pending
+disable as a compromised-owner indicator.
 
 ---
 

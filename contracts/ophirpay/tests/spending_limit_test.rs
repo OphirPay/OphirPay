@@ -16,6 +16,14 @@ use soroban_sdk::{Address, Env, String, Vec};
 
 const DAY: u64 = 86_400;
 
+fn disable_timelock_for_setup(env: &Env, contract_id: &Address) {
+    env.as_contract(contract_id, || {
+        env.storage()
+            .instance()
+            .set(&ophirpay_contract::TIMELOCK_ENABLED, &false);
+    });
+}
+
 struct Fixture<'a> {
     env: Env,
     client: OphirPayContractClient<'a>,
@@ -33,7 +41,7 @@ impl<'a> Fixture<'a> {
         let asset = Address::generate(&env);
         let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         Fixture {
             env,

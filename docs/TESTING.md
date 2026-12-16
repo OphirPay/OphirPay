@@ -205,7 +205,12 @@ fn escrow_release_moves_tokens_to_beneficiary() {
     // 4. Deploy the contract under test; the owner is set atomically by the constructor.
     let contract_id = env.register(OphirPayContract, (owner.clone(),));
     let client = OphirPayContractClient::new(&env, &contract_id);
-    client.set_timelock_enabled(&owner, &false);
+    // Fixture-only opt-out: production disables are queued for 24h.
+    env.as_contract(&contract_id, || {
+        env.storage()
+            .instance()
+            .set(&ophirpay_contract::TIMELOCK_ENABLED, &false);
+    });
 
     // 5. Exercise a value-moving flow.
     let escrow_id = client.create_escrow(
@@ -245,7 +250,7 @@ Why each part is there:
 | `OphirPayContractClient::new(&env, &contract_id)`  | The generated typed client. Calling methods on it is a real cross-contract call; errors surface as `Result`.                                                                         |
 | `register_stellar_asset_contract_v2(admin)`        | Deploys a SAC so token transfers are real and returns a handle whose `.address()` is the asset contract. Without a SAC, any flow that transfers value panics on an unknown contract. |
 | `StellarAssetClient::mint`                         | Mints test balance. The SAC admin must be the minter (`admin` above).                                                                                                                |
-| `set_timelock_enabled(&owner, &false)`             | Disables the timelock for shorter governance-side tests; leave it on when the test is _about_ the timelock. Ownership is already initialized by the constructor.                     |
+| Fixture-only `TIMELOCK_ENABLED = false` in storage | Disables the timelock for shorter governance-side tests; leave it on when the test is _about_ the timelock. Production disables are queued for 24h.                                  |
 | Asserting token balances                           | The point of the test. Asserting only the escrow struct would pass even if no tokens moved.                                                                                          |
 
 ## Asserting contract errors
@@ -296,15 +301,15 @@ ledger sequence rather than a new timestamp.
 
 ## Common failure modes
 
-| Symptom                                             | Cause                                                       | Fix                                                                                                             |
-| --------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `Error(Auth, InvalidAction)` / `require_auth` panic | The test did not mock the right auth                        | Call `env.mock_all_auths()`, or mock the specific address with `env.mock_auths` when testing the rejection path |
-| Host panic on an unknown contract                   | A token transfer used an address that is not a deployed SAC | Deploy one with `env.register_stellar_asset_contract_v2(admin).address()`                                       |
-| `InsufficientBalance`-style SAC panic               | The payer was never minted                                  | `StellarAssetClient::mint(&payer, &amount)`                                                                     |
-| Every call returns `NotInitialized`                 | Legacy deployment without constructor args or `init`        | Pass the owner to the constructor (`env.register(OphirPayContract, (owner.clone(),))`) or call legacy `init`    |
-| Timelock surprises                                  | Default timelock is enabled                                 | `set_timelock_enabled(&owner, &false)` unless the test is about timelocks                                       |
-| Deadline/stream tests behave as if time froze       | Ledger timestamp was never advanced                         | `env.ledger().set_timestamp(..)`                                                                                |
-| `no_std` / `std` import errors                      | Test code added to `lib.rs` outside `#[cfg(test)]`          | Keep tests in `src/test.rs` or `tests/`, and import std-only helpers there                                      |
+| Symptom                                             | Cause                                                       | Fix                                                                                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `Error(Auth, InvalidAction)` / `require_auth` panic | The test did not mock the right auth                        | Call `env.mock_all_auths()`, or mock the specific address with `env.mock_auths` when testing the rejection path           |
+| Host panic on an unknown contract                   | A token transfer used an address that is not a deployed SAC | Deploy one with `env.register_stellar_asset_contract_v2(admin).address()`                                                 |
+| `InsufficientBalance`-style SAC panic               | The payer was never minted                                  | `StellarAssetClient::mint(&payer, &amount)`                                                                               |
+| Every call returns `NotInitialized`                 | Legacy deployment without constructor args or `init`        | Pass the owner to the constructor (`env.register(OphirPayContract, (owner.clone(),))`) or call legacy `init`              |
+| Timelock surprises                                  | Default timelock is enabled                                 | Fixture-only `TIMELOCK_ENABLED = false` in storage unless the test is about timelocks; production disables are queued 24h |
+| Deadline/stream tests behave as if time froze       | Ledger timestamp was never advanced                         | `env.ledger().set_timestamp(..)`                                                                                          |
+| `no_std` / `std` import errors                      | Test code added to `lib.rs` outside `#[cfg(test)]`          | Keep tests in `src/test.rs` or `tests/`, and import std-only helpers there                                                |
 
 ## Before you open the PR
 

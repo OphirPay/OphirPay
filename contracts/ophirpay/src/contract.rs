@@ -783,22 +783,43 @@ impl OphirPayContract {
 
     /// Enable or disable the 24h timelock for sensitive admin actions.
     ///
-    /// Enabled by default. Disabling is an explicit, owner-only opt-out that
-    /// restores immediate execution so a deployment can retain the previous
-    /// behaviour during migration.
+    /// Enabled by default. Enabling takes effect immediately and returns
+    /// `None`. Disabling while the timelock is on is queued as a timelocked
+    /// action and returns its action ID; it only takes effect after the 24h
+    /// delay via `execute_timelocked_action`, so a compromised owner key
+    /// cannot bypass the timelock in the same ledger.
     pub fn set_timelock_enabled(
         env: Env,
         caller: Address,
         enabled: bool,
-    ) -> Result<(), PaymentError> {
+    ) -> Result<Option<u64>, PaymentError> {
         caller.require_auth();
         require_owner(&env, &caller)?;
+
+        if !enabled && Self::timelock_is_enabled(&env) {
+            let action_id = Self::queue_timelock_action(
+                &env,
+                &caller,
+                TimelockAction::SetTimelockEnabled(false),
+            )?;
+            return Ok(Some(action_id));
+        }
+
+        Self::apply_timelock_enabled(&env, &caller, enabled)?;
+        Ok(None)
+    }
+
+    fn apply_timelock_enabled(
+        env: &Env,
+        caller: &Address,
+        enabled: bool,
+    ) -> Result<(), PaymentError> {
         env.storage().instance().set(&TIMELOCK_ENABLED, &enabled);
         env.storage().instance().extend_ttl(BUMP_MIN_TTL, BUMP_MAX_TTL);
         record_audit(
-            &env,
+            env,
             "timelock_toggled",
-            &caller,
+            caller,
             0,
             if enabled { "Timelock enabled" } else { "Timelock disabled" },
         );
@@ -822,6 +843,7 @@ impl OphirPayContract {
             TimelockAction::GrantRole(_) => "grant_role",
             TimelockAction::GovernanceConfig(_) => "configure_governance",
             TimelockAction::SpendingLimit(_) => "set_spending_limit",
+            TimelockAction::SetTimelockEnabled(_) => "set_timelock_enabled",
         }
     }
 
@@ -913,6 +935,9 @@ impl OphirPayContract {
             }
             TimelockAction::SpendingLimit(limit) => {
                 Self::apply_spending_limit(env, proposed_by, limit.clone())
+            }
+            TimelockAction::SetTimelockEnabled(enabled) => {
+                Self::apply_timelock_enabled(env, proposed_by, *enabled)
             }
         }
     }

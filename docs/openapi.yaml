@@ -1282,9 +1282,55 @@ paths:
     get:
       tags: [Payment Requests]
       summary: List payment requests
+      description: |
+        Lists the authenticated user's payment requests, newest first
+        (`createdAt DESC, id DESC`).
+
+        Two pagination modes:
+
+        - **Keyset (default)** — pass `limit` (default 50, max 100) and, for
+          subsequent pages, the opaque `cursor` returned in
+          `meta.nextCursor`. Rows are fetched with `take = limit + 1` to
+          compute `hasMore`, so each page costs O(limit) and ordering is
+          stable under concurrent inserts.
+        - **Offset (legacy)** — pass `page` + `limit` to get `meta` with
+          `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev`.
+          `nextCursor` is `null` in offset mode.
+
+        `cursor` and `page` are mutually exclusive (400 if both provided).
+        A malformed or tampered cursor returns 400 with error code
+        `INVALID_CURSOR`.
+      security: [{ ApiKeyAuth: [] }, { BearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+          description: Offset page number. Mutually exclusive with cursor.
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: >-
+            Opaque keyset cursor from a previous response's meta.nextCursor.
       responses:
         "200":
-          description: List of payment requests
+          description: Paginated list of payment requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedPaymentRequests"
+        "400":
+          description: >-
+            Invalid pagination parameters (limit out of range), malformed
+            cursor (`INVALID_CURSOR`), or both `page` and `cursor` supplied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       tags: [Payment Requests]
       summary: Create a payment request / payment link
@@ -1384,6 +1430,16 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >-
+            The account already has the maximum of 20 webhooks
+            (`MAX_WEBHOOKS_PER_USER`). Delete an existing webhook before
+            creating another. Enforced transactionally so concurrent creates
+            cannot exceed the cap.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     patch:
       tags: [Webhooks]
       summary: Rotate a webhook signing secret
@@ -2382,6 +2438,16 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >-
+            The account already has the maximum of 20 notification hooks
+            (`MAX_HOOKS_PER_USER`). Deactivate or delete an existing hook
+            before creating another. Enforced transactionally so concurrent
+            creates cannot exceed the cap.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/hooks/{id}:
     patch:
@@ -3163,6 +3229,42 @@ components:
             page: { type: integer }
             limit: { type: integer }
             total: { type: integer }
+            nextCursor: { type: [string, "null"] }
+            hasMore: { type: boolean }
+
+    PaginatedPaymentRequests:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              amount: { type: number }
+              assetCode: { type: string }
+              assetIssuer: { type: [string, "null"] }
+              status: { type: string }
+              description: { type: [string, "null"] }
+              recipientAddress: { type: [string, "null"] }
+              dueDate: { type: [string, "null"], format: date-time }
+              createdAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+        meta:
+          type: object
+          description: |
+            Keyset mode (default): `limit`, `nextCursor`, `hasMore`.
+            Offset mode (when `page` is passed): adds `page`, `total`,
+            `totalPages`, `hasNext`, `hasPrev` with `nextCursor: null`.
+          properties:
+            page: { type: integer }
+            limit: { type: integer }
+            total: { type: integer }
+            totalPages: { type: integer }
+            hasNext: { type: boolean }
+            hasPrev: { type: boolean }
             nextCursor: { type: [string, "null"] }
             hasMore: { type: boolean }
 

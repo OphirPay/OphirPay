@@ -360,6 +360,13 @@ For deep collections (such as `/api/audit-log` or enterprise payment lists), off
 - Directional sorting is supported via `order=asc` or `order=desc`.
 - When `hasMore` is `false`, `nextCursor` resolves to `null`.
 
+`GET /api/requests` uses the same keyset contract with `limit` defaulting to
+`50` (max `100`) and `orderBy: [{ createdAt: "desc" }, { id: "desc" }]`.
+Legacy callers can still send `page` + `limit` for offset metadata; combining
+`page` and `cursor`, or sending a malformed cursor (`INVALID_CURSOR`), returns
+`400`. The requests page consumes `meta.nextCursor`/`meta.hasMore` via an
+infinite query with a "Load more" control.
+
 ---
 
 ## 7. Rate-limit integration
@@ -412,6 +419,26 @@ if (!result.allowed) return rateLimitError();
 
 If you add such a limit, document it in the endpoint's OpenAPI description and
 mention it in the PR.
+
+### Per-user resource caps
+
+Endpoints that create rows also enforce per-account caps so a single user
+cannot exhaust storage or downstream delivery capacity. The cap constants live
+next to the rate-limit configuration in `src/lib/rate-limit.ts`, and the
+check-then-insert runs inside a Prisma `Serializable` transaction wrapped with
+`runSerializableTransaction` (`src/lib/resource-limits.ts`), which retries
+`P2034` serialization failures so parallel requests cannot race past the cap.
+
+| Resource           | Endpoint             | Constant                | Cap |
+| ------------------ | -------------------- | ----------------------- | --- |
+| Active API keys    | `POST /api/keys`     | `MAX_ACTIVE_API_KEYS`   | 5   |
+| Webhooks           | `POST /api/webhooks` | `MAX_WEBHOOKS_PER_USER` | 20  |
+| Notification hooks | `POST /api/hooks`    | `MAX_HOOKS_PER_USER`    | 20  |
+
+When a cap is reached the API returns `409 Conflict` with
+`error.code: "CONFLICT"` and an actionable message telling the caller to delete
+or deactivate an existing resource before creating another. Callers should not
+retry blindly; they must free a slot first.
 
 ---
 

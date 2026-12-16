@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { WEBHOOK_EVENTS } from "@/app/api/webhooks/event-types";
 import {
+  badRequestError,
+  errorResponse,
   handleApiError,
   successResponse,
   unauthorizedError,
@@ -8,12 +10,23 @@ import {
 } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
+import { ERROR_CODES } from "@/lib/error-codes";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
+import {
+  buildCursorWhere,
+  computeNextCursor,
+  computePagination,
+  decodeCursor,
+  prismaPagination,
+} from "@/lib/pagination-utils";
 import { expireDuePaymentRequests } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
-import { createPaymentRequestSchema } from "@/lib/validation-schemas";
+import {
+  createPaymentRequestSchema,
+  paginationSchema,
+} from "@/lib/validation-schemas";
 import { dispatchWebhookEventAsync } from "@/lib/webhook-dispatcher";
 
 export const GET = withMetrics("GET /api/requests", withRequestLogging(async function GET(request: Request) {
@@ -25,12 +38,52 @@ export const GET = withMetrics("GET /api/requests", withRequestLogging(async fun
       );
     }
 
-    await expireDuePaymentRequests();
-    const requests = await prisma.paymentRequest.findMany({
-      where: { userId: auth.userId },
-      orderBy: { createdAt: "desc" },
+    const { searchParams } = new URL(request.url);
+    const explicitPage = searchParams.get("page");
+    const parsed = paginationSchema.safeParse({
+      page: explicitPage ?? undefined,
+      limit: searchParams.get("limit") ?? undefined,
+      cursor: searchParams.get("cursor") ?? undefined,
     });
-    return successResponse(requests);
+    if (!parsed.success) return validationError(parsed.error);
+
+    const { page, limit, cursor: rawCursor } = parsed.data;
+    const cursor = rawCursor ? decodeCursor(rawCursor) : null;
+    if (rawCursor && !cursor) {
+      return errorResponse(ERROR_CODES.INVALID_CURSOR, "Invalid cursor", 400);
+    }
+    if (cursor !== null && explicitPage !== null) {
+      return badRequestError("page and cursor cannot both be used");
+    }
+
+    await expireDuePaymentRequests();
+    const baseWhere = { userId: auth.userId };
+
+    if (cursor !== null || explicitPage === null) {
+      const rows = await prisma.paymentRequest.findMany({
+        where: buildCursorWhere(baseWhere, cursor),
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+      });
+      const requests = rows.slice(0, limit);
+      const { nextCursor, hasMore } = computeNextCursor(rows, limit);
+      return successResponse(requests, { limit, nextCursor, hasMore });
+    }
+
+    const [requests, total] = await Promise.all([
+      prisma.paymentRequest.findMany({
+        where: baseWhere,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...prismaPagination(page, limit),
+      }),
+      prisma.paymentRequest.count({ where: baseWhere }),
+    ]);
+
+    return successResponse(requests, {
+      ...computePagination(page, limit, total),
+      nextCursor: null,
+      hasMore: page * limit < total,
+    });
   } catch (err) {
     return handleApiError(err, "GET /api/requests");
   }

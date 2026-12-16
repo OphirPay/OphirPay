@@ -143,13 +143,33 @@ export async function resolveTransactionFee(
 
 // ── Balance Fetching ───────────────────────────────────────────
 
-export async function fetchXlmBalance(publicKey: string): Promise<string> {
+export interface XlmAccountDetails {
+  balance: string;
+  subentryCount: number;
+}
+
+/**
+ * Load the native balance and subentry count together from one Horizon
+ * account lookup. The subentry count is needed to compute the account's
+ * minimum reserve before sending.
+ */
+export async function fetchXlmAccountDetails(
+  publicKey: string
+): Promise<XlmAccountDetails> {
   const server = getHorizonServer();
   const account = await server.loadAccount(publicKey);
   const xlmBalance = account.balances.find(
     (b) => b.asset_type === "native"
   );
-  return xlmBalance ? xlmBalance.balance : "0";
+  return {
+    balance: xlmBalance ? xlmBalance.balance : "0",
+    subentryCount:
+      typeof account.subentry_count === "number" ? account.subentry_count : 0,
+  };
+}
+
+export async function fetchXlmBalance(publicKey: string): Promise<string> {
+  return (await fetchXlmAccountDetails(publicKey)).balance;
 }
 
 /**

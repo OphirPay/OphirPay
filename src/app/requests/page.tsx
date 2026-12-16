@@ -13,15 +13,27 @@ import { useToast } from "@/components/ui/Toast";
 import { type ApiError,useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
 import { useWallet } from "@/hooks/useMultiWallet";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { getAssetInfo } from "@/lib/assets";
 import { PAGE_TITLES } from "@/lib/page-titles";
 import { generatePaymentLink } from "@/lib/payment-link";
 import { formatAmount } from "@/lib/utils";
+
+const DUE_DATE_LOCALE = "en-US";
+const DUE_DATE_TIME_ZONE = "UTC";
+
+function formatDueDate(date: string): string {
+  return new Date(date).toLocaleDateString(DUE_DATE_LOCALE, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: DUE_DATE_TIME_ZONE,
+  });
+}
 
 interface RequestData {
   id: string;
   amount: number;
   assetCode: string;
+  assetIssuer?: string | null;
   status: string;
   description?: string;
   recipientAddress?: string;
@@ -97,7 +109,7 @@ export default function RequestsPage() {
         recipientEmail: formEmail || undefined,
         notificationEmail: formNotificationEmail || undefined,
         dueDate: formDueDate
-          ? new Date(`${formDueDate}T23:59:59`).toISOString()
+          ? new Date(`${formDueDate}T23:59:59Z`).toISOString()
           : undefined,
       });
       setShowCreate(false);
@@ -127,6 +139,7 @@ export default function RequestsPage() {
       destination: req.recipientAddress || wallet.publicKey || "",
       amount: req.amount.toString(),
       assetCode: req.assetCode,
+      assetIssuer: req.assetIssuer ?? undefined,
       message: req.description,
     });
     const url = new URL(link);
@@ -225,13 +238,7 @@ export default function RequestsPage() {
                       </span>
                     )}
                     {req.dueDate && (
-                      <span>
-                        Due {new Date(req.dueDate).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </span>
+                      <span>Due {formatDueDate(req.dueDate)}</span>
                     )}
                     {req.lastReminderAt && (
                       <span>
@@ -443,7 +450,7 @@ export default function RequestsPage() {
                   selectedRequest.recipientAddress || wallet.publicKey || "",
                 amount: String(selectedRequest.amount),
                 assetCode: selectedRequest.assetCode,
-                assetIssuer: getAssetInfo(selectedRequest.assetCode).issuer,
+                assetIssuer: selectedRequest.assetIssuer ?? undefined,
                 description: selectedRequest.description,
               }
             : null

@@ -584,7 +584,11 @@ and the required CI checks listed above.
       contract
 - [ ] Contract WASM stays under the 128 KB Soroban protocol limit (CI
       enforces it)
-- [ ] Rust tests added/updated in the contract's `src/lib.rs` and passing
+- [ ] Rust tests added/updated in
+      [`contracts/ophirpay/src/test.rs`](contracts/ophirpay/src/test.rs) (unit
+      tests) or [`contracts/ophirpay/tests/*.rs`](contracts/ophirpay/tests)
+      (integration tests) and passing — see
+      [`docs/TESTING.md`](docs/TESTING.md) for which suite to use
 - [ ] If the contract ABI changed: TypeScript types updated in
       `src/types/contract-abi.ts`
 

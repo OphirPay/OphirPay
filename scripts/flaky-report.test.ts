@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { parseFlakyTests, buildFlakyComment } from "./flaky-report.mjs";
+import { describe, expect, it } from "vitest";
+
+import { buildFlakyComment, parseFlakyTests } from "./flaky-report.mjs";
 
 function makeReport(tests: { title: string; results: { status: string }[] }[]) {
   return {

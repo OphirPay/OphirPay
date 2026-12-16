@@ -17,11 +17,12 @@
 //
 // Usage: node scripts/deploy-testnet.mjs
 
-import { Keypair, rpc, Contract, Address, Networks, TransactionBuilder, BASE_FEE, Operation, hash, xdr, StrKey, nativeToScVal } from "@stellar/stellar-sdk";
-import { readFileSync, writeFileSync } from "fs";
-import { join, dirname } from "path";
-import { fileURLToPath } from "url";
 import { createHash, randomBytes } from "crypto";
+import { readFileSync, writeFileSync } from "fs";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
+
+import { Address, BASE_FEE, Keypair, Networks, Operation, rpc, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, "..");
@@ -142,29 +143,6 @@ async function createContract(server, keypair, wasmHash) {
   }
 
   return { contractId, createHash: txHash };
-}
-
-async function invokeContract(server, keypair, contractId, method, args) {
-  const contract = new Contract(contractId);
-  const scArgs = args.map(a => nativeToScVal(a));
-
-  const account = await server.getAccount(keypair.publicKey());
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
-    .addOperation(contract.call(method, ...scArgs))
-    .setTimeout(30)
-    .build();
-
-  // prepareTransaction handles Soroban footprint + resource estimation
-  const prepared = await server.prepareTransaction(tx);
-  prepared.sign(keypair);
-
-  const result = await server.sendTransaction(prepared);
-  if (result.status === "ERROR") {
-    throw new Error(`${method}: ${JSON.stringify(result)}`);
-  }
-  info(`${method} hash`, result.hash);
-  await waitForTx(server, result.hash, method);
-  return result.hash;
 }
 
 // ── Main ─────────────────────────────────────────────────────

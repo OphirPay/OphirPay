@@ -3,6 +3,11 @@
 
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import {
+  formatXlmAmount,
+  formatXlmStroops,
+  parseXlmAmount,
+} from "@/lib/stellar-amount";
 import { formatAmount, shortenAddress } from "@/lib/utils";
 
 interface BatchRecipient {
@@ -13,7 +18,7 @@ interface BatchRecipient {
 interface BatchConfirmDialogProps {
   open: boolean;
   recipients: BatchRecipient[];
-  totalAmount: number;
+  totalAmount: number | string | bigint;
   estimatedFee: string;
   /** True while Soroban RPC simulates transaction execution to compute resource gas fees */
   isSimulating?: boolean;
@@ -45,6 +50,10 @@ export function BatchConfirmDialog({
   const visibleRecipients = recipients.slice(0, MAX_VISIBLE);
   const remainingCount = recipients.length - MAX_VISIBLE;
   const feeXlm = formatAmount(parseFloat(estimatedFee) / 10000000, "XLM");
+  const totalXlm =
+    typeof totalAmount === "number"
+      ? formatAmount(totalAmount, "XLM")
+      : `${formatXlmAmount(totalAmount)} XLM`;
 
   return (
     <Modal open={open} onClose={onCancel} title="Confirm Batch Payment" size="md">
@@ -57,7 +66,7 @@ export function BatchConfirmDialog({
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-gray-500 dark:text-gray-400">Total Amount</span>
-            <span className="font-semibold text-gray-900 dark:text-white">{formatAmount(totalAmount, "XLM")}</span>
+            <span className="font-semibold text-gray-900 dark:text-white">{totalXlm}</span>
           </div>
           <div className="flex justify-between items-center text-sm">
             <span className="text-gray-500 dark:text-gray-400">Estimated Fee</span>
@@ -118,7 +127,7 @@ export function BatchConfirmDialog({
                   {shortenAddress(r.address, 8)}
                 </span>
                 <span className="text-xs font-mono font-semibold text-gray-900 dark:text-white ml-3">
-                  {formatAmount(parseFloat(r.amount), "XLM")}
+                  {formatXlmStroops(parseXlmAmount(r.amount) ?? BigInt(0))}
                 </span>
               </div>
             ))}

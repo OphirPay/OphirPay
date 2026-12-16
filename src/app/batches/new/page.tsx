@@ -27,6 +27,7 @@ import {
   NETWORK_PASSPHRASE,
   submitSignedTx,
 } from "@/lib/stellar";
+import { formatXlmAmount, parseXlmAmount } from "@/lib/stellar-amount";
 import { formatAmount, shortenAddress } from "@/lib/utils";
 import { validateMemo } from "@/lib/validation-helpers";
 import { getWalletConnector } from "@/lib/wallets";
@@ -277,7 +278,7 @@ export default function NewBatchPage() {
   const validate = (): boolean => {
     setValidationError(null);
 
-    let totalAmount = 0;
+    let totalStroops = BigInt(0);
     for (let i = 0; i < recipients.length; i++) {
       const r = recipients[i];
       if (!r.address) {
@@ -296,11 +297,22 @@ export default function NewBatchPage() {
         );
         return false;
       }
-      const amountNum = parseFloat(r.amount);
-      if (!r.amount || isNaN(amountNum) || amountNum <= 0) {
-        setValidationError(
-          `Recipient #${i + 1}: please enter a valid amount greater than 0.`
-        );
+      const trimmedAmount = r.amount.trim();
+      const amountStroops = parseXlmAmount(trimmedAmount);
+      if (amountStroops === null) {
+        if (/^\d+\.\d{8,}$/.test(trimmedAmount)) {
+          setValidationError(
+            `Recipient #${i + 1}: amount can have at most 7 decimal places.`
+          );
+        } else {
+          setValidationError(
+            `Recipient #${i + 1}: please enter a valid amount greater than 0 (plain decimal with up to 7 decimal places).`
+          );
+        }
+        return false;
+      }
+      if (amountStroops <= BigInt(0)) {
+        setValidationError(`Recipient #${i + 1}: amount must be greater than 0.`);
         return false;
       }
       const memoError = validateMemo(r.memo);
@@ -308,13 +320,15 @@ export default function NewBatchPage() {
         setValidationError(`Recipient #${i + 1}: ${memoError}.`);
         return false;
       }
-      totalAmount += amountNum;
+      totalStroops += amountStroops;
     }
 
-    const balanceNum = wallet.balance ? parseFloat(wallet.balance) : 0;
-    if (totalAmount > balanceNum) {
+    const balanceStroops = wallet.balance
+      ? parseXlmAmount(wallet.balance)
+      : null;
+    if (balanceStroops !== null && totalStroops > balanceStroops) {
       setValidationError(
-        `Insufficient balance. Total needed: ${formatAmount(totalAmount, "XLM")}, available: ${formatAmount(balanceNum, "XLM")}.`
+        `Insufficient balance. Total needed: ${formatXlmAmount(totalStroops)} XLM, available: ${formatXlmAmount(balanceStroops)} XLM.`
       );
       return false;
     }
@@ -400,10 +414,10 @@ export default function NewBatchPage() {
 
   // ── Total ────────────────────────────────────────────────
 
-  const totalAmount = recipients.reduce((sum, r) => {
-    const n = parseFloat(r.amount);
-    return sum + (isNaN(n) ? 0 : n);
-  }, 0);
+  const totalAmount = recipients.reduce<bigint>((sum, r) => {
+    const stroops = parseXlmAmount(r.amount);
+    return sum + (stroops ?? BigInt(0));
+  }, BigInt(0));
 
   // ── Not connected ───────────────────────────────────────
 
@@ -862,8 +876,11 @@ export default function NewBatchPage() {
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
             Total ({recipients.length} recipient{recipients.length !== 1 ? "s" : ""})
           </span>
-          <span className="text-lg font-bold font-mono text-gray-900 dark:text-white">
-            {formatAmount(totalAmount, "XLM")}
+          <span
+            data-testid="batch-total"
+            className="text-lg font-bold font-mono text-gray-900 dark:text-white"
+          >
+            {formatXlmAmount(totalAmount)} XLM
           </span>
         </div>
 
@@ -1013,7 +1030,7 @@ function RecipientRow({
 
         <div className="relative">
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
             value={recipient.amount}
             onChange={(e) =>
@@ -1021,8 +1038,6 @@ function RecipientRow({
             }
             disabled={disabled}
             placeholder="0.00"
-            step="0.0000001"
-            min="0.0000001"
             className="w-full px-3 py-2.5 pr-14 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-ophir-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-medium">

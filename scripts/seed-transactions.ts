@@ -12,8 +12,9 @@
  *   or: npx tsx scripts/seed-transactions.ts
  */
 
+import { PaymentStatus, PrismaClient, ScheduledPaymentStatus } from "@prisma/client";
 import { Keypair } from "@stellar/stellar-sdk";
-import { PrismaClient, PaymentStatus, ScheduledPaymentStatus } from "@prisma/client";
+
 import { assertSafeDatabaseUrl } from "../prisma/seed";
 
 export interface MockPaymentSeed {

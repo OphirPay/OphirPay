@@ -15,6 +15,7 @@
   "bugs": {
     "url": "https://github.com/OphirPay/OphirPay/issues"
   },
+  "author": "OphirPay Contributors",
   "license": "MIT",
   "keywords": [
     "stellar",

@@ -5,7 +5,7 @@ contracts — `OphirPayContract` (the payment orchestration contract) and
 `PaymentEventEmitter` (the on-chain event emitter).
 
 - **OphirPay contract:** `contracts/ophirpay/src/lib.rs` — 94 public functions
-- **Emitter contract:** `contracts/emitter/src/lib.rs` — 15 public functions
+- **Emitter contract:** `contracts/emitter/src/lib.rs` — 16 public functions
 - **SDK:** `soroban-sdk = 27.0.5`
 - **Error types:** `PaymentError` (OphirPay) and `EmitterError` (Emitter)
 
@@ -985,6 +985,20 @@ Returns a stored payment event.
 
 - **Access:** public read.
 - **Errors:** `EventNotFound` (3).
+
+### `get_events(start: u64, limit: u32) -> Result<Vec<PaymentEvent>, EmitterError>`
+
+Returns a paginated range of stored payment events.
+
+- **Access:** public read.
+- **Ordering:** ascending event ID (insertion order), capped at the latest stored
+  event. Legacy events are converted to the current `PaymentEvent` shape on read.
+- **Pagination:** `start` is the 1-indexed first event ID to include and `limit`
+  is the maximum number of events to return, capped at `MAX_PAGE_LIMIT` (100).
+  A `start` of `0`, a `start` greater than `get_event_count()`, or a `limit` of
+  `0` returns an empty vector. Combine with `get_event_count()` to compute total
+  pages: `total_pages = (count + limit - 1) / limit`.
+- **Errors:** `PageLimitExceeded` (16) when `limit > MAX_PAGE_LIMIT`.
 
 ### `get_event_count() -> u64`
 

@@ -480,8 +480,9 @@ model PaymentRequest {
   /// Owner of this request (see User).
   user          User     @relation(fields: [userId], references: [id])
 
-  /// Speeds up "all requests for a user".
-  @@index([userId])
+  /// Serves per-user payment-request lists ordered by createdAt DESC (and
+  /// plain userId lookups, since userId is the leading column).
+  @@index([userId, createdAt(sort: Desc)])
   /// Supports the scheduled due-date expiry sweep.
   @@index([status, dueDate])
 }

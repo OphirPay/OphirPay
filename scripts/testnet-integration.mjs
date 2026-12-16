@@ -154,6 +154,7 @@ async function createContract(server, keypair, wasmHash) {
         wasmHash: wasmHashBytes,
         salt,
         address: deployerAddr,
+        constructorArgs: [deployerAddr.toScVal()],
       })
     )
     .setTimeout(60)

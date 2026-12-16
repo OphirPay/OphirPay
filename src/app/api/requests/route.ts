@@ -6,6 +6,7 @@ import {
   unauthorizedError,
   validationError,
 } from "@/lib/api-response";
+import { requireIdempotencyKey, withIdempotency } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
@@ -52,36 +53,45 @@ export const POST = withMetrics("POST /api/requests", withRequestLogging(async f
     const parsed = createPaymentRequestSchema.safeParse(body);
     if (!parsed.success) return validationError(parsed.error);
 
-    const req = await prisma.paymentRequest.create({
-      data: {
-        amount: parsed.data.amount,
-        assetCode: parsed.data.assetCode,
-        assetIssuer: parsed.data.assetIssuer,
-        description: parsed.data.description,
-        recipientAddress: parsed.data.recipientAddress,
-        recipientEmail: parsed.data.recipientEmail,
-        notificationEmail: parsed.data.notificationEmail,
-        dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : undefined,
-        userId: auth.userId,
-      },
-    });
+    const idempotency = requireIdempotencyKey(request);
+    if (!idempotency.ok) return idempotency.response;
 
-    logger.info("Payment request created", { id: req.id, amount: req.amount });
+    return await withIdempotency(
+      request,
+      { userId: auth.userId, key: idempotency.key },
+      async () => {
+        const req = await prisma.paymentRequest.create({
+          data: {
+            amount: parsed.data.amount,
+            assetCode: parsed.data.assetCode,
+            assetIssuer: parsed.data.assetIssuer,
+            description: parsed.data.description,
+            recipientAddress: parsed.data.recipientAddress,
+            recipientEmail: parsed.data.recipientEmail,
+            notificationEmail: parsed.data.notificationEmail,
+            dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : undefined,
+            userId: auth.userId,
+          },
+        });
 
-    dispatchWebhookEventAsync(
-      WEBHOOK_EVENTS.REQUEST_CREATED,
-      {
-        requestId: req.id,
-        amount: req.amount,
-        assetCode: req.assetCode,
-        description: req.description,
-        status: req.status,
-        createdAt: req.createdAt.toISOString(),
-      },
-      auth.userId
+        logger.info("Payment request created", { id: req.id, amount: req.amount });
+
+        dispatchWebhookEventAsync(
+          WEBHOOK_EVENTS.REQUEST_CREATED,
+          {
+            requestId: req.id,
+            amount: req.amount,
+            assetCode: req.assetCode,
+            description: req.description,
+            status: req.status,
+            createdAt: req.createdAt.toISOString(),
+          },
+          auth.userId
+        );
+
+        return successResponse(req, undefined, 201);
+      }
     );
-
-    return successResponse(req, undefined, 201);
   } catch (err) {
     return handleApiError(err, "POST /api/requests");
   }

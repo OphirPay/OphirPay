@@ -89,10 +89,22 @@ impl OphirPayContract {
     //  ADMIN
     // ═══════════════════════════════════════════════════════════
 
+    /// Runs atomically with contract deployment. Sets the initial owner and
+    /// version before any external call can reach the contract, eliminating
+    /// the deploy-to-init window in which an attacker could claim ownership.
+    pub fn __constructor(env: Env, owner: Address) {
+        env.storage().instance().set(&OWNER, &owner);
+        env.storage().instance().set(&VERSION, &CONTRACT_VERSION);
+        // Counters default to 0 on first read — no need to pre-initialize.
+        // This saves 4+ storage writes (~2,000 gas) on deployment.
+        env.storage().instance().extend_ttl(BUMP_MIN_TTL, BUMP_MAX_TTL);
+    }
+
     /// Initialize the contract with owner address.
     ///
-    /// Sets the initial super-administrator owner address and the current contract
-    /// version in instance storage. Must be called once upon contract deployment.
+    /// Legacy entrypoint retained for ABI compatibility. Contracts deployed
+    /// with the constructor are already initialized, so this returns
+    /// [`PaymentError::AlreadyInitialized`].
     ///
     /// # Arguments
     ///

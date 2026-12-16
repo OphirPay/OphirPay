@@ -54,9 +54,8 @@ impl<'a> PropHarness<'a> {
         let token_client = token::Client::new(&env, &token_id);
         let token_admin_client = token::StellarAssetClient::new(&env, &token_id);
 
-        let contract_id = env.register(OphirPayContract, ());
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
-        client.init(&owner);
         client.set_timelock_enabled(&owner, &false);
 
         PropHarness {

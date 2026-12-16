@@ -7,11 +7,10 @@ use soroban_sdk::{testutils::Address as _, Address, Env, String, Vec};
 fn test_batch_math_overflow() {
     let env = Env::default();
     env.mock_all_auths();
-    let contract_id = env.register(OphirPayContract, ());
+    let owner = Address::generate(&env);
+    let contract_id = env.register(OphirPayContract, (owner.clone(),));
     let client = OphirPayContractClient::new(&env, &contract_id);
     
-    let owner = Address::generate(&env);
-    client.init(&owner);
 
     let mut payees = Vec::new(&env);
     let mut amounts = Vec::new(&env);

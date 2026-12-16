@@ -36,9 +36,8 @@ impl<'a> TestFixture<'a> {
         let token_client = token::Client::new(&env, &token_id);
         let token_admin_client = token::StellarAssetClient::new(&env, &token_id);
 
-        let contract_id = env.register(OphirPayContract, ());
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
-        client.init(&owner);
         client.set_timelock_enabled(&owner, &false);
 
         TestFixture {
@@ -54,9 +53,8 @@ impl<'a> TestFixture<'a> {
     }
 
     pub fn setup_emitter(&self) -> (Address, PaymentEventEmitterClient<'_>) {
-        let emitter_id = self.env.register(PaymentEventEmitter, ());
+        let emitter_id = self.env.register(PaymentEventEmitter, (self.owner.clone(),));
         let emitter_client = PaymentEventEmitterClient::new(&self.env, &emitter_id);
-        emitter_client.init(&self.owner);
         (emitter_id, emitter_client)
     }
 

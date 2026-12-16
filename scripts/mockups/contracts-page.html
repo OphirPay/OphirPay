@@ -46,7 +46,7 @@
     <div class="id-box">CBRCZHMNWOFTWOTCI2WBQ5A5HVKVLO2AXHYIWJ5FVYB45OHLSLWGJGYB</div>
     <h3>Functions</h3>
     <ul class="func-list">
-      <li><code>init(owner, emitter)</code> — Initialize with owner + emitter address</li>
+      <li><code>__constructor(owner)</code> — Set owner atomically at deploy time</li>
       <li><code>get_owner()</code> — Query contract owner</li>
       <li><code>get_emitter()</code> — Get emitter contract address</li>
       <li><code>create_payment(payer, payee, amount, tx_hash)</code> — Store payment + emit event</li>
@@ -63,7 +63,7 @@
     <div class="id-box">CA6LAPR4OWABPWORBQGK5O5H5S62GIPQBKP3PH7H2DQ3ZNSWSH3RHFE4</div>
     <h3>Functions</h3>
     <ul class="func-list">
-      <li><code>init(owner)</code> — Initialize emitter</li>
+      <li><code>__constructor(owner)</code> — Set emitter owner atomically at deploy time</li>
       <li><code>get_owner()</code> — Query emitter owner</li>
       <li><code>emit_payment(emitter, payer, payee, amount, tx_hash)</code> — Store event</li>
       <li><code>get_event(event_id)</code> — Retrieve event by ID</li>

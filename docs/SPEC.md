@@ -12,14 +12,18 @@ for testing, auditing, and formal verification.
 
 ### INV-1: No Reinitialization
 
-**Statement:** The contract SHALL be initialized exactly once. Calling `init()`
-after the first successful initialization MUST return `AlreadyInitialized`.
+**Statement:** The contract SHALL be initialized exactly once, atomically with
+deployment. `__constructor(owner)` sets the initial owner at deploy time, and
+calling the legacy `init()` after initialization MUST return
+`AlreadyInitialized`.
 
-**Code evidence:** `init()` checks `env.storage().instance().has(&OWNER)` before
-setting state. The `OWNER` key acts as a sentinel — its presence means the
-contract is already initialized.
+**Code evidence:** `__constructor(owner)` writes `OWNER` and `VERSION` when the
+contract is deployed. The legacy `init()` checks
+`env.storage().instance().has(&OWNER)` before setting state; the `OWNER` key
+acts as a sentinel — its presence means the contract is already initialized.
 
-**Test:** `test_init_twice_fails` — verifies second `init()` call returns error.
+**Tests:** `test_init_and_owner` and `test_init_twice_fails` — verify constructor
+initialization and that a second/legacy `init()` call returns `AlreadyInitialized`.
 
 ---
 
@@ -289,9 +293,9 @@ clean error.
 ## State Transition Diagram
 
 ```
-                    ┌──────────┐
-                    │   init   │ (once)
-                    └────┬─────┘
+                    ┌────────────────┐
+                    │ __constructor  │ (at deploy)
+                    └───────┬────────┘
                          │
                     ┌────▼─────┐
           ┌────────│  Active  │◄─────────┐

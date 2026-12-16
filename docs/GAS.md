@@ -102,7 +102,7 @@ Single-version lookup (`get_fee_config_at_version(version)`) is still available 
 
 ### 3. Zero-Init Design
 
-Soroban instance storage returns `None` for unset keys. Our counters default to 0 on first `.unwrap_or(0)`, so `init()` doesn't waste gas pre-writing zero values. This saves 4+ instance writes (~2,000 gas) on contract deployment.
+Soroban instance storage returns `None` for unset keys. Our counters default to 0 on first `.unwrap_or(0)`, so `__constructor` (and the legacy `init()`) doesn't waste gas pre-writing zero values. This saves 4+ instance writes (~2,000 gas) on contract deployment.
 
 ### 4. Cross-Contract Pause Tradeoff
 

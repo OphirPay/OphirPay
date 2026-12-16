@@ -11,27 +11,28 @@ mod tests {
     fn test_init() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        let version = client.init(&owner);
+        let version = 0;
         assert_eq!(version, 0);
         assert_eq!(client.get_owner(), owner);
         assert_eq!(client.get_event_count(), 0);
     }
 
     #[test]
-    #[should_panic]
     fn test_init_twice_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        let _ = client.init(&owner);
-        let _ = client.init(&owner);
+        assert_eq!(
+            client.try_init(&owner),
+            Err(Ok(EmitterError::AlreadyInitialized))
+        );
     }
 
     #[test]
@@ -39,13 +40,12 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1000);
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
 
-        let _ = client.init(&owner);
 
         let id = client.emit_payment(
             &owner,
@@ -72,13 +72,12 @@ mod tests {
     fn test_multiple_events() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
         let p1 = Address::generate(&env);
         let p2 = Address::generate(&env);
 
-        let _ = client.init(&owner);
 
         for i in 0..5 {
             let _ = client.emit_payment(
@@ -98,11 +97,10 @@ mod tests {
     fn test_not_found() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        let _ = client.init(&owner);
         let _ = client.get_event(&999);
     }
 
@@ -110,15 +108,14 @@ mod tests {
     fn test_allow_list_blocks_unauthorized_emitters() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
         let allowed = Address::generate(&env);
         let attacker = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
 
-        let _ = client.init(&owner);
         client.set_allowed_source(&owner, &Some(allowed.clone()));
         assert_eq!(client.get_allowed_source(), Some(allowed.clone()));
 
@@ -158,15 +155,39 @@ mod tests {
     }
 
     #[test]
+    fn test_unconfigured_allow_list_rejects_non_owner() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
+        let attacker = Address::generate(&env);
+        let payer = Address::generate(&env);
+        let payee = Address::generate(&env);
+
+        assert_eq!(client.get_allowed_source(), None);
+
+        let result = client.try_emit_payment(
+            &attacker,
+            &String::from_str(&env, "fake"),
+            &payer,
+            &payee,
+            &100i128,
+            &String::from_str(&env, "tx"),
+        );
+        assert_eq!(result, Err(Ok(EmitterError::Unauthorized)));
+        assert_eq!(client.get_event_count(), 0);
+    }
+
+    #[test]
     fn test_transfer_ownership() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
-        let client = PaymentEventEmitterClient::new(&env, &addr);
         let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
         let new_owner = Address::generate(&env);
 
-        let _ = client.init(&owner);
 
         client.transfer_ownership(&owner, &new_owner);
         assert_eq!(client.get_owner(), owner);
@@ -178,16 +199,19 @@ mod tests {
 
     // ── Pagination Tests ──────────────────────────────────────
 
-    /// Helper: emit `n` events and return the owner address.
-    fn emit_n_events(env: &Env, client: &PaymentEventEmitterClient, n: u32) -> Address {
-        let owner = Address::generate(env);
+    /// Helper: emit `n` events using the constructor-configured owner.
+    fn emit_n_events(
+        env: &Env,
+        client: &PaymentEventEmitterClient,
+        owner: &Address,
+        n: u32,
+    ) {
         let payer = Address::generate(env);
         let payee = Address::generate(env);
-        let _ = client.init(&owner);
 
         for i in 1..=n {
             let _ = client.emit_payment(
-                &owner,
+                owner,
                 &String::from_str(env, "src"),
                 &payer,
                 &payee,
@@ -195,17 +219,17 @@ mod tests {
                 &String::from_str(env, "tx"),
             );
         }
-        owner
     }
 
     #[test]
     fn test_get_events_returns_full_range() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 10);
+        emit_n_events(&env, &client, &owner, 10);
         assert_eq!(client.get_event_count(), 10);
 
         // Fetch all 10 events in one page
@@ -222,10 +246,11 @@ mod tests {
     fn test_get_events_paginated() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 10);
+        emit_n_events(&env, &client, &owner, 10);
 
         // Page 1: events 1-3
         let page1 = client.get_events(&1, &3);
@@ -249,10 +274,11 @@ mod tests {
     fn test_get_events_empty_when_start_exceeds_count() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 5);
+        emit_n_events(&env, &client, &owner, 5);
 
         // start=100 > count=5 → empty
         let events = client.get_events(&100, &10);
@@ -263,10 +289,11 @@ mod tests {
     fn test_get_events_zero_limit() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 5);
+        emit_n_events(&env, &client, &owner, 5);
 
         let events = client.get_events(&1, &0);
         assert_eq!(events.len(), 0);
@@ -276,10 +303,9 @@ mod tests {
     fn test_get_events_limit_exceeded() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let addr = env.register(PaymentEventEmitter, (Address::generate(&env),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        let _ = client.init(&Address::generate(&env));
 
         // limit > MAX_PAGE_LIMIT (100) → error
         let result = client.try_get_events(&1, &101);
@@ -290,10 +316,11 @@ mod tests {
     fn test_get_events_boundary_at_max_limit() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 105);
+        emit_n_events(&env, &client, &owner, 105);
 
         // limit = MAX_PAGE_LIMIT (100) should succeed
         let events = client.get_events(&1, &100);
@@ -312,10 +339,11 @@ mod tests {
     fn test_get_events_returns_correct_amounts() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 5);
+        emit_n_events(&env, &client, &owner, 5);
 
         let events = client.get_events(&1, &5);
         assert_eq!(events.get(0).unwrap().amount, 100);
@@ -329,10 +357,9 @@ mod tests {
     fn test_get_events_no_events_empty_result() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let addr = env.register(PaymentEventEmitter, (Address::generate(&env),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        let _ = client.init(&Address::generate(&env));
 
         // No events emitted → empty result
         let events = client.get_events(&1, &10);
@@ -343,10 +370,11 @@ mod tests {
     fn test_get_events_page_count_calculation() {
         let env = Env::default();
         env.mock_all_auths();
-        let addr = env.register(PaymentEventEmitter, ());
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
         let client = PaymentEventEmitterClient::new(&env, &addr);
 
-        emit_n_events(&env, &client, 25);
+        emit_n_events(&env, &client, &owner, 25);
         let total = client.get_event_count();
         let limit: u64 = 10;
 

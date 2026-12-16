@@ -117,7 +117,7 @@ Complete list of every endpoint declared in [`docs/openapi.yaml`](openapi.yaml).
 | `/api/cron`                                            | GET, POST                |
 | `/api/jobs/process-due-recurring`                      | POST                     |
 | `/api/pause-state`                                     | GET                      |
-| `/api/settings`                                        | GET, POST                |
+| `/api/settings`                                        | GET                      |
 | `/api/transactions`                                    | GET                      |
 | `/api/openapi.json`                                    | GET                      |
 
@@ -1119,16 +1119,12 @@ curl "https://api.ophirpay.com/api/settings" \
   -H "Authorization: Bearer ophir_live_sk_8f7b2c9e4a1d0f"
 ```
 
-### Update Settings (`/api/settings`)
+### Update Settings (`/api/settings`) — not implemented
 
-```bash
-curl -X POST "https://api.ophirpay.com/api/settings" \
-  -H "Authorization: Bearer ophir_live_sk_8f7b2c9e4a1d0f" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "rpcUrl": "https://soroban-testnet.stellar.org"
-  }'
-```
+`POST /api/settings` currently responds with `501 Not Implemented`
+(`NOT_IMPLEMENTED`) and performs no writes. Stellar RPC configuration is
+deployment-level only (`SOROBAN_RPC_URL`, `STELLAR_NETWORK`) and is read with
+`GET /api/settings`.
 
 ### List Transaction History (`/api/transactions`)
 

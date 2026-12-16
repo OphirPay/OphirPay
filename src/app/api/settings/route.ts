@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Settings API (issue #1957).
+ * Settings API (issue #1957, #2326).
  *
- * Provides endpoints for reading and updating application and RPC settings,
- * enforcing permitted schemes (https/wss) and SSRF protections for user-supplied
- * custom RPC endpoints.
+ * GET reports the deployment-level Stellar/Soroban configuration. Updating
+ * settings per user is not implemented yet, so POST deliberately returns
+ * 501 Not Implemented instead of pretending to persist and echoing values
+ * that would be ignored on the next GET.
  */
 
 import {
-  badRequestError,
   handleApiError,
+  notImplementedError,
   successResponse,
-  unauthorizedError,
 } from "@/lib/api-response";
-import { getAuthContext } from "@/lib/auth-session";
-import { verifyCsrf } from "@/lib/csrf";
 import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
 import { SOROBAN_RPC_URL, STELLAR_NETWORK } from "@/lib/stellar";
-import { updateSettingsSchema } from "@/lib/validation/settings";
 
 export const GET = withMetrics(
   "GET /api/settings",
@@ -38,28 +35,9 @@ export const GET = withMetrics(
 
 export const POST = withMetrics(
   "POST /api/settings",
-  withRequestLogging(async function POST(request: Request) {
-    try {
-      const csrfError = verifyCsrf(request);
-      if (csrfError) return csrfError;
-
-      const auth = await getAuthContext(request);
-      if (!auth) return unauthorizedError("Authentication required.");
-
-      const body = await request.json().catch(() => ({}));
-      const parsed = updateSettingsSchema.safeParse(body);
-      if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        return badRequestError(issue?.message || "Invalid settings payload");
-      }
-
-      // Settings validation passed
-      return successResponse({
-        updated: true,
-        settings: parsed.data,
-      });
-    } catch (err) {
-      return handleApiError(err, "POST /api/settings");
-    }
+  withRequestLogging(async function POST() {
+    return notImplementedError(
+      "Updating user settings is not implemented. Configure Stellar RPC via server environment variables."
+    );
   })
 );

@@ -51,7 +51,7 @@ In the UI these failures are classified into `NETWORK` / `CONTRACT` /
 - **Solution** — the recommended action for the caller (client, operator or
   integrator).
 
-Of the 318 variants, **67 can be returned by the
+Of the 320 variants, **69 can be returned by the
 current contract build**; the rest are reserved for feature families that
 are declared in the enum but have no entry point yet. Those rows are
 marked _Reserved_ so you do not chase a code this deployment cannot
@@ -75,10 +75,344 @@ produce.
 | `InvalidDecimalPrecision`                     | [312](#err-312)                                            | Quantise the amount to the token's `10^-decimals` step (max 18 decimals).                             |
 | `PaymentIdempotencyConflict`                  | [309](#err-309)                                            | The idempotency key was reused with a different payload — use a new key.                              |
 | `StreamInvariantViolated`                     | [307](#err-307)                                            | Not a client error: capture the stream id and report it; the contract refused an inconsistent payout. |
+| `EscrowInDispute`                             | [319](#err-319)                                            | Wait for the escrow dispute to resolve before attempting to release it.                               |
+| `ZeroAmountNotAllowed`                        | [320](#err-320)                                            | Send a strictly positive amount; reject zero amounts before signing.                                  |
 
 ## Catalog
 
-Codes are grouped exactly as they are laid out in `errors.rs`.
+The generated index below is the canonical completeness table: it is rebuilt
+from `errors.rs` by `npm run generate-errors`, and CI runs the generator with
+`--check` so the enum and this page cannot disagree. The grouped tables after
+it add curated recommended actions and mark variants reserved for future builds.
+
+### Complete error index (generated)
+
+<!-- BEGIN GENERATED CONTRACT ERROR TABLE -->
+<!-- prettier-ignore -->
+| Code | Name | Cause |
+| ---: | --- | --- |
+| 1 | [`NotInitialized`](#err-1) | Contract not initialized: call init() first |
+| 2 | [`AlreadyInitialized`](#err-2) | Contract already initialized |
+| 3 | [`PaymentNotFound`](#err-3) | Payment not found |
+| 4 | [`Unauthorized`](#err-4) | Unauthorized: caller does not have permission |
+| 5 | [`InvalidAmount`](#err-5) | Invalid amount: must be greater than zero |
+| 6 | [`EscrowNotDue`](#err-6) | Escrow not yet due: deadline has not passed |
+| 7 | [`EscrowAlreadyReleased`](#err-7) | Escrow already released |
+| 8 | [`EscrowNotFound`](#err-8) | Escrow not found |
+| 9 | [`StreamNotStarted`](#err-9) | Stream not started: start time is in the future |
+| 10 | [`StreamAlreadyCancelled`](#err-10) | Stream already cancelled |
+| 11 | [`StreamNotFound`](#err-11) | Stream not found |
+| 12 | [`StreamFullyClaimed`](#err-12) | Stream fully claimed: no remaining balance |
+| 13 | [`BatchTooLarge`](#err-13) | Batch too large: exceeds maximum recipients |
+| 14 | [`BatchEmpty`](#err-14) | Batch empty: no recipients provided |
+| 15 | [`TokenTransferFailed`](#err-15) | Token transfer failed |
+| 16 | [`InsufficientBalance`](#err-16) | Insufficient balance to cover payment |
+| 17 | [`PaymentAlreadyCancelled`](#err-17) | Payment already cancelled |
+| 18 | [`ContractPaused`](#err-18) | Contract paused: operations are temporarily disabled |
+| 19 | [`NoTokensToWithdraw`](#err-19) | No tokens available to withdraw |
+| 20 | [`UpgradeNotProposed`](#err-20) | Upgrade not proposed: call propose_upgrade() first |
+| 21 | [`UpgradeTimelockActive`](#err-21) | Upgrade timelock active: 24-hour delay has not elapsed |
+| 22 | [`MultisigNotConfigured`](#err-22) | Multisig not configured: call set_multisig_config() first |
+| 23 | [`NotASigner`](#err-23) | Not a signer: you are not in the multisig signer list |
+| 24 | [`AlreadyApproved`](#err-24) | Already approved: duplicate approval detected |
+| 25 | [`ThresholdNotMet`](#err-25) | Threshold not met: insufficient approvals |
+| 26 | [`AlreadyExecuted`](#err-26) | Already executed: this action has already been processed |
+| 27 | [`NotARoleHolder`](#err-27) | Not a role holder: insufficient RBAC permissions |
+| 28 | [`AuditLogEmpty`](#err-28) | Audit log empty: no entries recorded |
+| 29 | [`AuditEntryNotFound`](#err-29) | Audit entry not found |
+| 30 | [`RecurringNotFound`](#err-30) | Recurring payment not found |
+| 31 | [`RecurringNotDue`](#err-31) | Recurring payment not yet due |
+| 32 | [`RecurringAlreadyCancelled`](#err-32) | Recurring payment already cancelled |
+| 33 | [`RecurringExpired`](#err-33) | Recurring payment expired: all payments completed |
+| 34 | [`FeeConfigNotFound`](#err-34) | Fee configuration not found |
+| 35 | [`FeeTooHigh`](#err-35) | Fee too high: exceeds maximum 1000 bps (10%) |
+| 36 | [`TimelockNotFound`](#err-36) | Timelocked action not found |
+| 37 | [`TimelockNotDue`](#err-37) | Timelocked action not yet due: 24-hour delay has not elapsed |
+| 38 | [`TimelockAlreadyExecuted`](#err-38) | Timelocked action already executed |
+| 39 | [`GovernanceNotConfigured`](#err-39) | Governance not configured: call configure_governance() first |
+| 40 | [`ProposalNotFound`](#err-40) | Proposal not found |
+| 41 | [`VotingPeriodEnded`](#err-41) | Voting period ended: proposal is closed |
+| 42 | [`ProposalAlreadyExecuted`](#err-42) | Proposal already executed |
+| 43 | [`QuorumNotMet`](#err-43) | Quorum not met: insufficient votes cast |
+| 44 | [`ProposalDefeated`](#err-44) | Proposal defeated: no votes exceeded yes votes |
+| 45 | [`DepositTooLow`](#err-45) | Deposit too low: must meet minimum proposal deposit |
+| 46 | [`SpendingLimitExpired`](#err-46) | Spending limit expired: limit has been deactivated or expired |
+| 47 | [`RefundNotFound`](#err-47) | Refund not found |
+| 48 | [`RefundAlreadyProcessed`](#err-48) | Refund already processed |
+| 49 | [`PaymentAlreadyRefunded`](#err-49) | Payment already refunded |
+| 50 | [`RefundWindowExpired`](#err-50) | Refund window expired |
+| 51 | [`AlreadyVoted`](#err-51) | Already voted: each address may vote only once per proposal |
+| 52 | [`ReentrantCall`](#err-52) | Reentrant call detected: cross-contract reentry blocked |
+| 53 | [`SpendCapExceeded`](#err-53) | Spending cap exceeded: total spend exceeds authorization |
+| 54 | [`DisputeAlreadyFiled`](#err-54) | Dispute already filed: a dispute exists for this transaction |
+| 55 | [`DisputeNotFound`](#err-55) | Dispute not found |
+| 56 | [`DisputeWindowExpired`](#err-56) | Dispute window expired: too late to file a dispute |
+| 57 | [`RefundRejected`](#err-57) | Refund rejected: refund request was denied |
+| 58 | [`InsufficientLiquidity`](#err-58) | Insufficient liquidity: pool cannot fulfill the order |
+| 59 | [`AssetDepegged`](#err-59) | Asset depegged: stablecoin is off its target peg |
+| 60 | [`ProposalNotPassed`](#err-60) | Proposal not passed: insufficient yes votes |
+| 61 | [`InvalidSignature`](#err-61) | Invalid signature: recovered signer does not match |
+| 62 | [`HookNotFound`](#err-62) | Hook not found |
+| 63 | [`HookAlreadyExists`](#err-63) | Hook already exists: duplicate hook registration |
+| 64 | [`RateLimitExceeded`](#err-64) | Rate limit exceeded: too many requests |
+| 65 | [`AssetNotSupported`](#err-65) | Asset not supported by this contract |
+| 66 | [`InvalidMetadataLength`](#err-66) | Invalid metadata length: exceeds maximum allowed |
+| 67 | [`MaxRecipientsExceeded`](#err-67) | Maximum recipients exceeded |
+| 68 | [`DuplicateRecipient`](#err-68) | Duplicate recipient in batch |
+| 69 | [`StreamEndBeforeStart`](#err-69) | Stream end time must be after start time |
+| 70 | [`EscrowDeadlineInPast`](#err-70) | Escrow deadline must be in the future |
+| 71 | [`PendingOwnershipTransfer`](#err-71) | Pending ownership transfer: accept or cancel first |
+| 72 | [`OwnershipTransferExpired`](#err-72) | Ownership transfer expired: timelock elapsed without acceptance |
+| 73 | [`InvalidAddressFormat`](#err-73) | Invalid address format |
+| 74 | [`BatchItemFailed`](#err-74) | Batch item failed: individual payment in batch error |
+| 75 | [`RecurringScheduleInvalid`](#err-75) | Invalid recurring schedule type |
+| 76 | [`FeeCollectorNotSet`](#err-76) | Fee collector address not set |
+| 77 | [`EmitterNotLinked`](#err-77) | Emitter contract not linked: call set_emitter() first |
+| 78 | [`ProposalDepositLocked`](#err-78) | Proposal deposit is locked: cannot withdraw while voting |
+| 79 | [`MultisigSignerLimit`](#err-79) | Multisig signer limit exceeded |
+| 80 | [`InvalidTokenContract`](#err-80) | Invalid token contract address |
+| 81 | [`StorageLimitExceeded`](#err-81) | Storage limit exceeded: contract storage is full |
+| 82 | [`ContractMigrationRequired`](#err-82) | Contract migration required: upgrade to continue |
+| 83 | [`InvalidEventType`](#err-83) | Invalid event type for notification hook |
+| 84 | [`WebhookUrlTooLong`](#err-84) | Webhook URL too long: exceeds maximum length |
+| 85 | [`MaxHooksExceeded`](#err-85) | Maximum notification hooks exceeded |
+| 86 | [`HookNotActive`](#err-86) | Notification hook is not active |
+| 87 | [`CrossContractCallFailed`](#err-87) | Cross-contract call failed |
+| 88 | [`InvalidScValEncoding`](#err-88) | Invalid ScVal encoding in parameters |
+| 89 | [`UnsupportedOperation`](#err-89) | Unsupported operation: not available in this version |
+| 90 | [`ContractNotLinked`](#err-90) | Contract not linked: configure linked contract first |
+| 91 | [`MaxSignersExceeded`](#err-91) | Maximum signers exceeded for multisig |
+| 92 | [`ZeroAddressNotAllowed`](#err-92) | Zero address not allowed for this operation |
+| 93 | [`InvalidNetwork`](#err-93) | Invalid network: wrong Stellar network configured |
+| 94 | [`StakingNotConfigured`](#err-94) | Staking not configured: call configure_staking() first |
+| 95 | [`StakingAlreadyActive`](#err-95) | Staking already active: cannot modify while staking |
+| 96 | [`RewardsPoolEmpty`](#err-96) | Rewards pool empty: no rewards available for distribution |
+| 97 | [`UnstakingPeriodActive`](#err-97) | Unstaking period active: funds are still in cooldown |
+| 98 | [`MinimumStakeNotMet`](#err-98) | Minimum stake not met: stake must exceed the minimum |
+| 99 | [`MaximumStakeExceeded`](#err-99) | Maximum stake exceeded: stake cannot exceed the cap |
+| 100 | [`RewardsAlreadyClaimed`](#err-100) | Rewards already claimed for this epoch |
+| 101 | [`DelegationNotAllowed`](#err-101) | Delegation not allowed: delegator is not authorized |
+| 102 | [`ValidatorNotActive`](#err-102) | Validator not active: selected validator is offline |
+| 103 | [`SlashingConditionMet`](#err-103) | Slashing condition met: stake is subject to penalty |
+| 104 | [`StakingPaused`](#err-104) | Staking is currently paused |
+| 105 | [`CompoundRewardsFailed`](#err-105) | Compound rewards failed: auto-compound error |
+| 106 | [`YieldTooLow`](#err-106) | Yield too low: below minimum acceptable rate |
+| 107 | [`StakingPeriodNotEnded`](#err-107) | Staking period not ended: cannot unstake yet |
+| 108 | [`RewardDistributionFailed`](#err-108) | Reward distribution failed: transfer error |
+| 109 | [`UnauthorizedDelegator`](#err-109) | Delegator not authorized for this validator |
+| 110 | [`BridgeNotConfigured`](#err-110) | Bridge not configured: call configure_bridge() first |
+| 111 | [`BridgePaused`](#err-111) | Bridge is currently paused |
+| 112 | [`InvalidSourceChain`](#err-112) | Invalid source chain identifier |
+| 113 | [`InvalidDestinationChain`](#err-113) | Invalid destination chain identifier |
+| 114 | [`CrossChainProofInvalid`](#err-114) | Cross-chain proof invalid: verification failed |
+| 115 | [`BridgeRelayerNotSet`](#err-115) | Bridge relayer not set: configure relayer address |
+| 116 | [`BridgeAmountTooLow`](#err-116) | Bridge amount too low: below minimum transfer |
+| 117 | [`BridgeAmountTooHigh`](#err-117) | Bridge amount too high: exceeds maximum transfer |
+| 118 | [`BridgeTransactionExpired`](#err-118) | Bridge transaction expired: timeout reached |
+| 119 | [`UnsupportedTokenPair`](#err-119) | Unsupported token pair for bridge transfer |
+| 120 | [`InsuranceFundNotConfigured`](#err-120) | Insurance fund not configured |
+| 121 | [`InsuranceFundEmpty`](#err-121) | Insurance fund empty: no funds available for claims |
+| 122 | [`InsuranceClaimAlreadyFiled`](#err-122) | Insurance claim already filed for this event |
+| 123 | [`InsuranceClaimRejected`](#err-123) | Insurance claim rejected: does not meet criteria |
+| 124 | [`InsuranceClaimWindowExpired`](#err-124) | Insurance claim window expired |
+| 125 | [`CoverageLimitExceeded`](#err-125) | Coverage limit exceeded: claim exceeds policy cap |
+| 126 | [`PremiumNotPaid`](#err-126) | Premium not paid: insurance coverage is inactive |
+| 127 | [`RiskScoreTooHigh`](#err-127) | Risk score too high: coverage denied |
+| 128 | [`UnderwritingFailed`](#err-128) | Underwriting failed: risk assessment error |
+| 129 | [`InsurancePaused`](#err-129) | Insurance operations are currently paused |
+| 130 | [`KYCNotCompleted`](#err-130) | KYC not completed: identity verification required |
+| 131 | [`KYCTierTooLow`](#err-131) | KYC tier too low: upgrade verification level |
+| 132 | [`AMLFlagRaised`](#err-132) | AML flag raised: transaction blocked for review |
+| 133 | [`SanctionsListMatch`](#err-133) | Sanctions list match: address is restricted |
+| 134 | [`IdentityVerificationFailed`](#err-134) | Identity verification failed: documents invalid |
+| 135 | [`TravelRuleViolation`](#err-135) | Travel rule violation: beneficiary info required |
+| 136 | [`JurisdictionNotSupported`](#err-136) | Jurisdiction not supported for this operation |
+| 137 | [`ResidencyCheckFailed`](#err-137) | Residency check failed: proof of residency required |
+| 138 | [`AccreditationRequired`](#err-138) | Accreditation required: investor status not verified |
+| 139 | [`AgeVerificationFailed`](#err-139) | Age verification failed: minimum age not met |
+| 140 | [`PaymentRouteNotFound`](#err-140) | Payment route not found: no valid path |
+| 141 | [`PaymentSplitFailed`](#err-141) | Payment split failed: distribution error |
+| 142 | [`SplitPercentageInvalid`](#err-142) | Split percentage invalid: must sum to 100% |
+| 143 | [`RouteHopLimitExceeded`](#err-143) | Route hop limit exceeded: path too long |
+| 144 | [`PathPaymentTooExpensive`](#err-144) | Path payment too expensive: exceeds max fee |
+| 145 | [`LiquidityPoolNotFound`](#err-145) | Liquidity pool not found for asset pair |
+| 146 | [`SlippageExceeded`](#err-146) | Slippage exceeded: price moved beyond tolerance |
+| 147 | [`DeadlineExceeded`](#err-147) | Deadline exceeded: transaction too old |
+| 148 | [`PriceOracleStale`](#err-148) | Price oracle stale: last update too old |
+| 149 | [`FlashLoanNotRepaid`](#err-149) | Flash loan not repaid in same transaction |
+| 150 | [`OutOfGas`](#err-150) | Out of gas: computation budget exhausted |
+| 151 | [`GasPriceTooLow`](#err-151) | Gas price too low: below network minimum |
+| 152 | [`GasRefundFailed`](#err-152) | Gas refund failed: refund transfer error |
+| 153 | [`MemoryLimitExceeded`](#err-153) | Memory limit exceeded: allocation too large |
+| 154 | [`StackDepthExceeded`](#err-154) | Stack depth exceeded: too many nested calls |
+| 155 | [`InstructionBudgetExceeded`](#err-155) | Instruction budget exceeded: too many operations |
+| 156 | [`ReadBudgetExceeded`](#err-156) | Read budget exceeded: too many storage reads |
+| 157 | [`WriteBudgetExceeded`](#err-157) | Write budget exceeded: too many storage writes |
+| 158 | [`TTLTooLow`](#err-158) | TTL too low: entry would expire too soon |
+| 159 | [`LedgerEntryLimitReached`](#err-159) | Ledger entry limit reached: cannot create more |
+| 160 | [`OracleNotConfigured`](#err-160) | Oracle not configured: call set_oracle() first |
+| 161 | [`OracleTimeout`](#err-161) | Oracle timeout: response took too long |
+| 162 | [`OraclePriceDeviation`](#err-162) | Oracle price deviation: outlier detected |
+| 163 | [`DataFeedUnavailable`](#err-163) | Data feed unavailable: source is offline |
+| 164 | [`DataFeedTampered`](#err-164) | Data feed tampered: integrity check failed |
+| 165 | [`OracleAlreadyActive`](#err-165) | Oracle already active: duplicate registration |
+| 166 | [`PriceFeedStale`](#err-166) | Price feed stale: last update exceeds threshold |
+| 167 | [`ConfidenceIntervalTooWide`](#err-167) | Confidence interval too wide: price uncertain |
+| 168 | [`OracleSignatureInvalid`](#err-168) | Oracle signature invalid: attestation failed |
+| 169 | [`MaxPriceAgeExceeded`](#err-169) | Maximum price age exceeded: feed too old |
+| 170 | [`BatchExecutionTimeout`](#err-170) | Batch execution timeout: not all items finished |
+| 171 | [`BatchPartialFailure`](#err-171) | Batch partial failure: some items failed |
+| 172 | [`StreamRateInvalid`](#err-172) | Stream rate invalid: must be positive non-zero |
+| 173 | [`StreamTooLong`](#err-173) | Stream duration too long: exceeds maximum |
+| 174 | [`StreamClaimTooEarly`](#err-174) | Stream claim too early: minimum interval not met |
+| 175 | [`BatchAuthorizationFailed`](#err-175) | Batch authorization failed: signer rejected |
+| 176 | [`BatchDuplicateId`](#err-176) | Batch duplicate ID: transaction already processed |
+| 177 | [`StreamBeneficiaryUnchanged`](#err-177) | Stream beneficiary unchanged: same as current |
+| 178 | [`StreamTransferNotAllowed`](#err-178) | Stream transfer not allowed: stream is non-transferable |
+| 179 | [`BatchCleanupFailed`](#err-179) | Batch cleanup failed: stale state removal error |
+| 180 | [`DisputeNotOpen`](#err-180) | Dispute not open: no active dispute found |
+| 181 | [`DisputeArbiterNotSet`](#err-181) | Dispute arbiter not set: configure arbiter first |
+| 182 | [`DisputeEvidenceRequired`](#err-182) | Dispute evidence required: must submit proof |
+| 183 | [`DisputeAlreadyResolved`](#err-183) | Dispute already resolved: final decision made |
+| 184 | [`DisputeResolutionTimedOut`](#err-184) | Dispute resolution timed out: arbiter did not respond |
+| 185 | [`ArbiterNotAuthorized`](#err-185) | Arbiter not authorized: not in approved list |
+| 186 | [`MediationFailed`](#err-186) | Mediation failed: parties could not agree |
+| 187 | [`AppealWindowClosed`](#err-187) | Appeal window closed: too late to appeal |
+| 188 | [`DisputeBondInsufficient`](#err-188) | Dispute bond insufficient: must stake more |
+| 189 | [`DisputeEscalationFailed`](#err-189) | Dispute escalation failed: higher authority error |
+| 190 | [`MaxStorageEntriesReached`](#err-190) | Maximum storage entries reached: ledger full |
+| 191 | [`StorageFeeNotPaid`](#err-191) | Storage fee not paid: rent payment required |
+| 192 | [`ArchiveEntryNotFound`](#err-192) | Archive entry not found: record already pruned |
+| 193 | [`StateSyncMismatch`](#err-193) | State sync mismatch: ledger state inconsistent |
+| 194 | [`MigrationInProgress`](#err-194) | Migration in progress: try again later |
+| 195 | [`RollbackDetected`](#err-195) | Rollback detected: chain reorganization |
+| 196 | [`SnapshotVerificationFailed`](#err-196) | Snapshot verification failed: hash mismatch |
+| 197 | [`ContractDeprecated`](#err-197) | Contract deprecated: use the new version |
+| 198 | [`EmergencyShutdownActive`](#err-198) | Emergency shutdown active: all operations blocked |
+| 199 | [`SystemOverloaded`](#err-199) | System overloaded: too many concurrent requests |
+| 200 | [`DelegateNotActive`](#err-200) | Delegate not active: delegator is offline or disabled |
+| 201 | [`DelegationExpired`](#err-201) | Delegation expired: delegation period has ended |
+| 202 | [`VoteDelegationMismatch`](#err-202) | Vote delegation mismatch: delegate does not match voter |
+| 203 | [`ProposalCancelled`](#err-203) | Proposal cancelled: proposal was withdrawn by creator |
+| 204 | [`ProposalQuorumChanged`](#err-204) | Proposal quorum changed: quorum was modified mid-vote |
+| 205 | [`EmergencyGovernancePaused`](#err-205) | Emergency governance paused: voting is temporarily suspended |
+| 206 | [`GovernanceTokenLocked`](#err-206) | Governance token locked: tokens are in a lockup period |
+| 207 | [`VotingPowerFrozen`](#err-207) | Voting power frozen: votes are immobilized by a freeze |
+| 208 | [`ProposalExecutionFailed`](#err-208) | Proposal execution failed: on-chain execution reverted |
+| 209 | [`GovernanceUpgradePending`](#err-209) | Governance upgrade pending: upgrade has not been finalized |
+| 210 | [`TreasuryNotConfigured`](#err-210) | Treasury not configured: call configure_treasury() first |
+| 211 | [`TreasuryWithdrawalPending`](#err-211) | Treasury withdrawal pending: timelock has not elapsed |
+| 212 | [`ReserveRequirementNotMet`](#err-212) | Reserve requirement not met: minimum reserve ratio breached |
+| 213 | [`TreasuryMultisigRequired`](#err-213) | Treasury multisig required: threshold signatures missing |
+| 214 | [`ReserveAssetUnavailable`](#err-214) | Reserve asset unavailable: asset cannot be used as reserve |
+| 215 | [`TreasuryReportMismatch`](#err-215) | Treasury report mismatch: balance does not match ledger |
+| 216 | [`ReserveRatioBreached`](#err-216) | Reserve ratio breached: reserves fell below the minimum |
+| 217 | [`TreasuryAuditFailed`](#err-217) | Treasury audit failed: reconciliation check did not pass |
+| 218 | [`ReserveRebalanceFailed`](#err-218) | Reserve rebalance failed: allocation update reverted |
+| 219 | [`TreasuryAccessRevoked`](#err-219) | Treasury access revoked: caller permissions were removed |
+| 220 | [`TokenAlreadyListed`](#err-220) | Token already listed: asset is already supported |
+| 221 | [`TokenDelistingPending`](#err-221) | Token delisting pending: removal is awaiting timelock |
+| 222 | [`AssetPairNotFound`](#err-222) | Asset pair not found: no market exists for the pair |
+| 223 | [`TokenSupplyCapExceeded`](#err-223) | Token supply cap exceeded: mint would exceed the cap |
+| 224 | [`MintingPaused`](#err-224) | Minting paused: new issuance is temporarily disabled |
+| 225 | [`BurningPaused`](#err-225) | Burning paused: token destruction is temporarily disabled |
+| 226 | [`TokenFrozen`](#err-226) | Token frozen: asset transfers are blocked |
+| 227 | [`AssetTrustlineMissing`](#err-227) | Asset trustline missing: trustline must be established |
+| 228 | [`TokenMetadataInvalid`](#err-228) | Token metadata invalid: name, symbol, or decimals malformed |
+| 229 | [`AssetMigrationPending`](#err-229) | Asset migration pending: upgrade to new contract incomplete |
+| 230 | [`LendingPoolNotConfigured`](#err-230) | Lending pool not configured: call configure_lending() first |
+| 231 | [`LoanNotFound`](#err-231) | Loan not found |
+| 232 | [`LoanAlreadyRepaid`](#err-232) | Loan already repaid: no outstanding balance |
+| 233 | [`CollateralInsufficient`](#err-233) | Collateral insufficient: below required ratio |
+| 234 | [`LiquidationPending`](#err-234) | Liquidation pending: position is in the process of liquidation |
+| 235 | [`InterestRateInvalid`](#err-235) | Interest rate invalid: outside allowed bounds |
+| 236 | [`CreditLimitExceeded`](#err-236) | Credit limit exceeded: borrow would exceed the limit |
+| 237 | [`LoanMaturityReached`](#err-237) | Loan maturity reached: repayment is now due |
+| 238 | [`CollateralFrozen`](#err-238) | Collateral frozen: collateral cannot be moved |
+| 239 | [`LendingPaused`](#err-239) | Lending paused: borrow and lend operations are suspended |
+| 240 | [`SubscriptionNotFound`](#err-240) | Subscription not found |
+| 241 | [`SubscriptionAlreadyCancelled`](#err-241) | Subscription already cancelled |
+| 242 | [`SubscriptionRenewalFailed`](#err-242) | Subscription renewal failed: payment did not settle |
+| 243 | [`BillingCycleInvalid`](#err-243) | Billing cycle invalid: interval is not supported |
+| 244 | [`SubscriptionPaused`](#err-244) | Subscription paused: renewals are temporarily halted |
+| 245 | [`TrialPeriodExpired`](#err-245) | Trial period expired: paid plan is now required |
+| 246 | [`PaymentMethodInvalid`](#err-246) | Payment method invalid: token or method not accepted |
+| 247 | [`SubscriptionTierNotAllowed`](#err-247) | Subscription tier not allowed: upgrade is restricted |
+| 248 | [`UsageQuotaExceeded`](#err-248) | Usage quota exceeded: plan allowance has been reached |
+| 249 | [`SubscriptionUpgradePending`](#err-249) | Subscription upgrade pending: change has not been applied |
+| 250 | [`ZkProofInvalid`](#err-250) | Zero-knowledge proof invalid: verification failed |
+| 251 | [`PrivacyPoolNotConfigured`](#err-251) | Privacy pool not configured: call configure_privacy() first |
+| 252 | [`CommitmentAlreadySpent`](#err-252) | Commitment already spent: double-spend detected |
+| 253 | [`NullifierAlreadyUsed`](#err-253) | Nullifier already used: proof was previously consumed |
+| 254 | [`MerklePathInvalid`](#err-254) | Merkle path invalid: membership proof is malformed |
+| 255 | [`PrivacyDepositTooLow`](#err-255) | Privacy deposit too low: below the minimum amount |
+| 256 | [`PrivacyWithdrawalPending`](#err-256) | Privacy withdrawal pending: timelock has not elapsed |
+| 257 | [`StealthAddressInvalid`](#err-257) | Stealth address invalid: cannot derive recipient |
+| 258 | [`ConfidentialTransferFailed`](#err-258) | Confidential transfer failed: shielded amount mismatch |
+| 259 | [`PrivacyPaused`](#err-259) | Privacy paused: shielded operations are suspended |
+| 260 | [`NotificationServiceDown`](#err-260) | Notification service down: delivery backend unavailable |
+| 261 | [`MessageTooLong`](#err-261) | Message too long: exceeds maximum length |
+| 262 | [`RecipientUnsubscribed`](#err-262) | Recipient unsubscribed: target has opted out |
+| 263 | [`NotificationDeliveryFailed`](#err-263) | Notification delivery failed: could not reach recipient |
+| 264 | [`NotificationRateLimited`](#err-264) | Notification rate limited: too many messages sent |
+| 265 | [`MessageSignatureInvalid`](#err-265) | Message signature invalid: sender could not be verified |
+| 266 | [`InboxFull`](#err-266) | Inbox full: recipient storage limit reached |
+| 267 | [`NotificationTemplateInvalid`](#err-267) | Notification template invalid: malformed payload |
+| 268 | [`MessageExpired`](#err-268) | Message expired: delivery window has passed |
+| 269 | [`NotificationChannelClosed`](#err-269) | Notification channel closed: channel is no longer active |
+| 270 | [`ReportGenerationFailed`](#err-270) | Report generation failed: aggregation error |
+| 271 | [`AnalyticsDataMissing`](#err-271) | Analytics data missing: required metrics unavailable |
+| 272 | [`MetricOutOfRange`](#err-272) | Metric out of range: value exceeds allowed bounds |
+| 273 | [`ReportTooLarge`](#err-273) | Report too large: exceeds maximum output size |
+| 274 | [`SnapshotNotFound`](#err-274) | Snapshot not found: requested point-in-time state missing |
+| 275 | [`AggregationWindowInvalid`](#err-275) | Aggregation window invalid: time range is malformed |
+| 276 | [`DataRetentionExpired`](#err-276) | Data retention expired: historical data was pruned |
+| 277 | [`ReportAccessDenied`](#err-277) | Report access denied: insufficient permissions |
+| 278 | [`AnalyticsQuotaExceeded`](#err-278) | Analytics quota exceeded: too many report requests |
+| 279 | [`ExportFormatUnsupported`](#err-279) | Export format unsupported: requested format is not available |
+| 280 | [`SepProtocolViolation`](#err-280) | SEP protocol violation: interface contract was not honored |
+| 281 | [`AssetNotSepCompliant`](#err-281) | Asset not SEP-compliant: missing required SEP behavior |
+| 282 | [`CrossContractVersionMismatch`](#err-282) | Cross-contract version mismatch: incompatible API versions |
+| 283 | [`InterfaceNotImplemented`](#err-283) | Interface not implemented: required method is missing |
+| 284 | [`StandardsComplianceFailed`](#err-284) | Standards compliance failed: validation did not pass |
+| 285 | [`ProtocolUpgradeRequired`](#err-285) | Protocol upgrade required: dependency is out of date |
+| 286 | [`InteropHandshakeFailed`](#err-286) | Interop handshake failed: connection could not be established |
+| 287 | [`NamespaceCollision`](#err-287) | Namespace collision: identifier is already registered |
+| 288 | [`ExternalSystemUnavailable`](#err-288) | External system unavailable: dependency is offline |
+| 289 | [`InteropRateLimitExceeded`](#err-289) | Interop rate limit exceeded: too many cross-system calls |
+| 290 | [`ContractUpgradeScheduled`](#err-290) | Contract upgrade scheduled: upgrade is pending execution |
+| 291 | [`MaintenanceModeActive`](#err-291) | Maintenance mode active: operations temporarily disabled |
+| 292 | [`CircuitBreakerTripped`](#err-292) | Circuit breaker tripped: safety threshold was exceeded |
+| 293 | [`EmergencyFreezeActive`](#err-293) | Emergency freeze active: all state changes are blocked |
+| 294 | [`SystemClockDriftDetected`](#err-294) | System clock drift detected: ledger time is inconsistent |
+| 295 | [`LedgerVersionUnsupported`](#err-295) | Ledger version unsupported: network upgrade required |
+| 296 | [`NetworkPartitionDetected`](#err-296) | Network partition detected: consensus is unavailable |
+| 297 | [`ResourceExhaustionWarning`](#err-297) | Resource exhaustion warning: limits are near capacity |
+| 298 | [`GracePeriodActive`](#err-298) | Grace period active: transitional restrictions in effect |
+| 299 | [`ConfigurationInvalid`](#err-299) | Configuration invalid: stored configuration is malformed |
+| 300 | [`SystemFatalError`](#err-300) | System fatal error: unrecoverable internal failure |
+| 301 | [`RevocationNotFound`](#err-301) | Revocation not found |
+| 302 | [`RevocationNotDue`](#err-302) | Revocation not due |
+| 303 | [`RevocationAlreadyExecuted`](#err-303) | Revocation already executed |
+| 304 | [`CannotRevokeSelf`](#err-304) | Cannot revoke self |
+| 305 | [`NoPendingOwner`](#err-305) | No pending ownership transfer |
+| 306 | [`ArithmeticOverflow`](#err-306) | Arithmetic overflow (checked arithmetic exceeded the i128/u64 range) |
+| 307 | [`StreamInvariantViolated`](#err-307) | Stream accounting invariant violated: refused to pay an inconsistent amount |
+| 308 | [`InvalidPauseScope`](#err-308) | Pause scope not recognized: unknown scope identifier |
+| 309 | [`PaymentIdempotencyConflict`](#err-309) | Idempotency key was reused for a different payment payload |
+| 310 | [`StreamDurationTooShort`](#err-310) | Stream duration is too short: minimum duration is 60 seconds |
+| 311 | [`StreamDurationTooLong`](#err-311) | Stream duration is too long: maximum duration is 5 years |
+| 312 | [`InvalidDecimalPrecision`](#err-312) | Payment amount violates token decimal precision constraints |
+| 313 | [`MemoTooLong`](#err-313) | Payment memo exceeds maximum length or contains invalid control characters |
+| 314 | [`InvalidThreshold`](#err-314) | Threshold cannot be zero or exceed signer count |
+| 315 | [`EmptySignersList`](#err-315) | Signers list cannot be empty |
+| 316 | [`DisputeCoolingOffActive`](#err-316) | Dispute cooling-off period is still active |
+| 317 | [`SpendingLimitExceeded`](#err-317) | Requested spend exceeds the remaining daily/monthly limit |
+| 318 | [`DuplicateSigner`](#err-318) | Duplicate signer address in multisig config |
+| 319 | [`EscrowInDispute`](#err-319) | Escrow is in dispute: release is blocked until dispute is resolved |
+| 320 | [`ZeroAmountNotAllowed`](#err-320) | Transfer or payment amount cannot be zero: must be strictly positive |
+
+<!-- END GENERATED CONTRACT ERROR TABLE -->
 
 ### Core Errors
 
@@ -583,18 +917,30 @@ Codes are grouped exactly as they are laid out in `errors.rs`.
 | ----------------------: | ----------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | <a id="err-318"></a>318 | [`DuplicateSigner`](#err-318) | Duplicate signer address in multisig config | Each signer may appear once in `set_multisig_config`. De-duplicate the list before submitting. |
 
+### Escrow Dispute Guards
+
+|                    Code | Name                          | Cause                                                              | Solution                                                                                                                                                          |
+| ----------------------: | ----------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <a id="err-319"></a>319 | [`EscrowInDispute`](#err-319) | Escrow is in dispute: release is blocked until dispute is resolved | Wait until the escrow dispute is resolved before attempting to release funds. Release calls are rejected while a dispute is open; re-read the escrow state first. |
+
+### Zero Amount Validation
+
+|                    Code | Name                               | Cause                                                                | Solution                                                                                                           |
+| ----------------------: | ---------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| <a id="err-320"></a>320 | [`ZeroAmountNotAllowed`](#err-320) | Transfer or payment amount cannot be zero: must be strictly positive | Reject zero amounts client-side before signing, and send a strictly positive amount in the token's smallest units. |
+
 ## Keeping this page accurate
 
 The enum is the source of truth. `npm run generate-errors` rewrites
-`src/lib/contract-errors.ts` and `src/types/errors.ts` from it, and
-`npm run typecheck` runs the generator with `--check`, so a mismatch
-between the Rust enum and the TypeScript catalogs fails CI. When you add a
-variant:
+`src/lib/contract-errors.ts`, `src/types/errors.ts`, and the generated error
+index in this page from it. Both `npm run typecheck` and the CI typecheck job
+run the generator with `--check`, so a mismatch between the Rust enum and the
+generated catalogs — including this page — fails CI. When you add a variant:
 
 1. Append it with the next free discriminant and a `///` doc comment.
 2. Run `npm run generate-errors` and commit the regenerated files.
-3. Add the row here — this page is prose (not generated), so the cause and
-   the recommended action get a human edit.
+3. Add the curated row and recommended action to the grouped catalog above
+   (the generated index already includes the new code).
 
 ---
 

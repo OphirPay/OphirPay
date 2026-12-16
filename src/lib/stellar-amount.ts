@@ -2,6 +2,65 @@
 
 export const STROOPS_PER_XLM = BigInt(10_000_000);
 
+/** Minimum XLM reserve (1 XLM base reserve) in stroops. */
+export const MINIMUM_XLM_RESERVE_STROOPS = STROOPS_PER_XLM;
+
+export interface SpendableBalanceCheck {
+  sufficient: boolean;
+  balanceStroops: bigint;
+  amountStroops: bigint;
+  feeStroops: bigint;
+  reserveStroops: bigint;
+  requiredStroops: bigint;
+  spendableStroops: bigint;
+  shortfallStroops: bigint;
+}
+
+/**
+ * Maximum amount that can leave the account while keeping the reserve and
+ * paying the fee. Never negative.
+ */
+export function getSpendableBalance(
+  balanceStroops: bigint,
+  feeStroops: bigint = BigInt(0),
+  reserveStroops: bigint = MINIMUM_XLM_RESERVE_STROOPS
+): bigint {
+  const spendable = balanceStroops - feeStroops - reserveStroops;
+  return spendable > BigInt(0) ? spendable : BigInt(0);
+}
+
+/**
+ * Check whether `amountStroops + feeStroops + reserveStroops` fits in the
+ * account balance, returning the full breakdown for user-facing errors.
+ */
+export function evaluateSpendableBalance(
+  balanceStroops: bigint,
+  amountStroops: bigint,
+  feeStroops: bigint = BigInt(0),
+  reserveStroops: bigint = MINIMUM_XLM_RESERVE_STROOPS
+): SpendableBalanceCheck {
+  const requiredStroops = amountStroops + feeStroops + reserveStroops;
+  const spendableStroops = getSpendableBalance(
+    balanceStroops,
+    feeStroops,
+    reserveStroops
+  );
+  const shortfallStroops =
+    requiredStroops > balanceStroops
+      ? requiredStroops - balanceStroops
+      : BigInt(0);
+  return {
+    sufficient: shortfallStroops === BigInt(0),
+    balanceStroops,
+    amountStroops,
+    feeStroops,
+    reserveStroops,
+    requiredStroops,
+    spendableStroops,
+    shortfallStroops,
+  };
+}
+
 export function parseXlmAmount(value: string): bigint | null {
   const match = /^(\d+)(?:\.(\d{0,7}))?$/.exec(value.trim());
   if (!match) return null;

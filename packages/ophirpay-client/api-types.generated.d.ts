@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 107 operations and 23 component schemas from
+// 106 operations and 23 component schemas from
 // the committed OpenAPI document. Regenerate after editing the spec.
 
 // ── Component schemas ─────────────────────────────────────────
@@ -484,9 +484,6 @@ export interface ApiRequestBodies {
       scheduledAt: string;
     };
   postApiScheduledRun: undefined;
-  postApiSettings: {
-      rpcUrl?: string;
-    };
   postApiStreams: {
       payee: string;
       amount: number;
@@ -1069,14 +1066,6 @@ export interface ApiResponseBodies {
     "401": ErrorResponse;
     "503": unknown;
   };
-  postApiSettings: {
-    "200": {
-      success?: boolean;
-      data?: Record<string, unknown>;
-    };
-    "400": ErrorResponse;
-    "401": ErrorResponse;
-  };
   postApiStreams: {
     "201": unknown;
     "400": ErrorResponse;
@@ -1255,7 +1244,6 @@ export interface ApiPathParams {
   };
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: Record<string, never>;
   postApiWebhooks: Record<string, never>;
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: {
@@ -1463,7 +1451,6 @@ export interface ApiQueryParams {
   postApiRequestsIdRemind: Record<string, never>;
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: Record<string, never>;
   postApiWebhooks: Record<string, never>;
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: Record<string, never>;
@@ -1581,7 +1568,6 @@ export interface ApiHeaderParams {
   postApiRequestsIdRemind: Record<string, never>;
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: {
     "Idempotency-Key": string;
   };

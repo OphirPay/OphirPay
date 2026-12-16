@@ -27,6 +27,11 @@ import {
   NETWORK_PASSPHRASE,
   submitSignedTx,
 } from "@/lib/stellar";
+import {
+  evaluateSpendableBalance,
+  formatXlmStroops,
+  parseXlmAmount,
+} from "@/lib/stellar-amount";
 import { formatAmount, shortenAddress } from "@/lib/utils";
 import { validateMemo } from "@/lib/validation-helpers";
 import { getWalletConnector } from "@/lib/wallets";
@@ -277,7 +282,7 @@ export default function NewBatchPage() {
   const validate = (): boolean => {
     setValidationError(null);
 
-    let totalAmount = 0;
+    let totalAmountStroops = BigInt(0);
     for (let i = 0; i < recipients.length; i++) {
       const r = recipients[i];
       if (!r.address) {
@@ -296,8 +301,12 @@ export default function NewBatchPage() {
         );
         return false;
       }
-      const amountNum = parseFloat(r.amount);
-      if (!r.amount || isNaN(amountNum) || amountNum <= 0) {
+      const amountStroops = parseXlmAmount(r.amount);
+      if (
+        !r.amount ||
+        amountStroops === null ||
+        amountStroops <= BigInt(0)
+      ) {
         setValidationError(
           `Recipient #${i + 1}: please enter a valid amount greater than 0.`
         );
@@ -308,13 +317,23 @@ export default function NewBatchPage() {
         setValidationError(`Recipient #${i + 1}: ${memoError}.`);
         return false;
       }
-      totalAmount += amountNum;
+      totalAmountStroops += amountStroops;
     }
 
-    const balanceNum = wallet.balance ? parseFloat(wallet.balance) : 0;
-    if (totalAmount > balanceNum) {
+    const feeStroops = BigInt(
+      estimateBatchFee(recipients.length, feeRecommendation?.perOpFee ?? 100)
+    );
+    const balanceStroops = wallet.balance
+      ? (parseXlmAmount(wallet.balance) ?? BigInt(0))
+      : BigInt(0);
+    const balanceCheck = evaluateSpendableBalance(
+      balanceStroops,
+      totalAmountStroops,
+      feeStroops
+    );
+    if (!balanceCheck.sufficient) {
       setValidationError(
-        `Insufficient balance. Total needed: ${formatAmount(totalAmount, "XLM")}, available: ${formatAmount(balanceNum, "XLM")}.`
+        `Insufficient balance. Amount: ${formatXlmStroops(balanceCheck.amountStroops)}, fees: ${formatXlmStroops(balanceCheck.feeStroops)}, minimum reserve: ${formatXlmStroops(balanceCheck.reserveStroops)}. Total needed: ${formatXlmStroops(balanceCheck.requiredStroops)}; available: ${formatXlmStroops(balanceCheck.balanceStroops)} (spendable: ${formatXlmStroops(balanceCheck.spendableStroops)}).`
       );
       return false;
     }

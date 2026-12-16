@@ -2970,34 +2970,6 @@ paths:
                       permittedSchemes:
                         type: array
                         items: { type: string }
-    post:
-      tags: [Settings]
-      summary: Update application and RPC settings
-      description: Update RPC URL and application settings with SSRF protections.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                rpcUrl: { type: string }
-      responses:
-        "200":
-          description: Settings updated
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: object
-        "400":
-          $ref: "#/components/responses/ValidationError"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
   # ── Transactions ──────────────────────────────────────────
   /api/transactions:
     get:

@@ -28,6 +28,7 @@ import {
   type CsrfRouteEntry,
   MUTATING_ROUTES,
 } from "@/lib/csrf-route-registry";
+import { UNIMPLEMENTED_ROUTES } from "@/lib/unimplemented-routes";
 
 const API_ROOT = path.join(process.cwd(), "src/app/api");
 
@@ -120,16 +121,19 @@ function unaccountedMessage(handler: DiscoveredHandler): string {
     `  ${JSON.stringify(entry)},`,
     `or, if it authenticates with a shared secret instead of a browser session,`,
     `add it to CSRF_EXEMPT_ROUTES with a reason.`,
+    `If it always returns 501 and performs no writes, add it to`,
+    `UNIMPLEMENTED_ROUTES in src/lib/unimplemented-routes.ts instead.`,
   ].join("\n");
 }
 
 function findUnaccounted(
   discovered: DiscoveredHandler[],
   registered: CsrfRouteEntry[],
-  exempt: CsrfExemptRoute[]
+  exempt: CsrfExemptRoute[],
+  unimplemented: { method: string; path: string }[] = UNIMPLEMENTED_ROUTES
 ): DiscoveredHandler[] {
   const known = new Set<string>();
-  for (const entry of [...registered, ...exempt]) {
+  for (const entry of [...registered, ...exempt, ...unimplemented]) {
     known.add(`${entry.method} ${entry.path}`);
   }
   return discovered.filter((h) => !known.has(`${h.method} ${h.path}`));
@@ -149,7 +153,8 @@ describe("CSRF coverage + registry drift guard (issues #563, #704)", () => {
       const unaccounted = findUnaccounted(
         discoverHandlers(),
         MUTATING_ROUTES,
-        CSRF_EXEMPT_ROUTES
+        CSRF_EXEMPT_ROUTES,
+        UNIMPLEMENTED_ROUTES
       );
       const message =
         unaccounted.length > 0
@@ -178,6 +183,7 @@ describe("CSRF coverage + registry drift guard (issues #563, #704)", () => {
       expect(message).toContain('"routeFile":"example/new/route.ts"');
       expect(message).toContain("MUTATING_ROUTES");
       expect(message).toContain("CSRF_EXEMPT_ROUTES");
+      expect(message).toContain("UNIMPLEMENTED_ROUTES");
     });
   });
 
@@ -208,8 +214,12 @@ describe("CSRF coverage + registry drift guard (issues #563, #704)", () => {
       }
     });
 
-    it("every registry/allowlist entry points at an existing route file", () => {
-      for (const entry of [...MUTATING_ROUTES, ...CSRF_EXEMPT_ROUTES]) {
+    it("every registry/allowlist/unimplemented entry points at an existing route file", () => {
+      for (const entry of [
+        ...MUTATING_ROUTES,
+        ...CSRF_EXEMPT_ROUTES,
+        ...UNIMPLEMENTED_ROUTES,
+      ]) {
         const full = path.join(API_ROOT, entry.routeFile);
         expect(fs.existsSync(full), `missing route file: ${entry.routeFile}`).toBe(true);
       }
@@ -239,6 +249,21 @@ describe("CSRF coverage + registry drift guard (issues #563, #704)", () => {
       expect(paths).toContain("/api/cron");
       expect(paths).toContain("/api/scheduled/run");
       expect(paths).toContain("/api/jobs/process-due-recurring");
+    });
+
+    it("keeps unimplemented stubs out of the mutating and exempt registries", () => {
+      const protectedOrExempt = new Set(
+        [...MUTATING_ROUTES, ...CSRF_EXEMPT_ROUTES].map(
+          (r) => `${r.method} ${r.path}`
+        )
+      );
+      for (const entry of UNIMPLEMENTED_ROUTES) {
+        expect(
+          protectedOrExempt.has(`${entry.method} ${entry.path}`),
+          `${entry.method} ${entry.path} is both unimplemented and mutation-registered`
+        ).toBe(false);
+        expect(entry.reason.length).toBeGreaterThan(10);
+      }
     });
   });
 

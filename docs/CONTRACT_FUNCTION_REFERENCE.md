@@ -151,7 +151,8 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 | 95   | `StakingAlreadyActive`      | Staking already active.                            |
 | 96   | `RewardsPoolEmpty`          | Rewards pool is empty.                             |
 | 97   | `UnstakingPeriodActive`     | Unstaking period active.                           |
-| 98+  | _(reserved)_                | Reserved for future expansion.                     |
+| 98–320 | _(see `PaymentError` enum)_ | Variants added for later feature families.        |
+| 321  | `UpgradeAlreadyPending`     | An upgrade is already pending; cancel it first.    |
 
 ## EmitterError codes
 
@@ -173,7 +174,10 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 | 12    | `InvalidTxHash`           | Invalid transaction hash.                   |
 | 13    | `EmitFailed`              | Event emission failed.                      |
 | 14    | `CrossContractCallFailed` | Cross-contract call failed.                 |
-| 20–99 | _(reserved)_              | Reserved for future expansion.              |
+| 15    | `InvalidPageBounds`       | Invalid pagination bounds.                  |
+| 16    | `PageLimitExceeded`       | Page size exceeds the allowed limit.        |
+| 17    | `UpgradeAlreadyPending`   | An upgrade is already pending; cancel it first. |
+| 18–99 | _(reserved)_              | Reserved for future expansion.              |
 
 ---
 
@@ -585,10 +589,13 @@ Withdraws locked funds in an emergency.
 
 ### `propose_upgrade(caller: Address, new_wasm_hash: BytesN<32>) -> Result<(), PaymentError>`
 
-Proposes a contract upgrade to `new_wasm_hash`.
+Proposes a contract upgrade to `new_wasm_hash`. Rejects a second proposal while
+one is already pending (`UpgradeAlreadyPending`); call `cancel_upgrade` first.
+A proposal emits an `("upgrade", "proposed")` event carrying
+`(new_wasm_hash, unlock_at)`.
 
 - **Access:** owner-only (`caller.require_auth()` + `require_owner`).
-- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4), `UpgradeAlreadyPending` (321).
 
 ### `execute_upgrade() -> Result<(), PaymentError>`
 
@@ -1002,10 +1009,13 @@ Returns the allow-listed source, if set.
 
 ### `propose_upgrade(caller: Address, new_wasm_hash: BytesN<32>) -> Result<(), EmitterError>`
 
-Proposes an upgrade to `new_wasm_hash`.
+Proposes an upgrade to `new_wasm_hash`. Rejects a second proposal while one is
+already pending (`UpgradeAlreadyPending`); call `cancel_upgrade` first. A
+proposal emits an `("upgrade", "proposed")` event carrying
+`(new_wasm_hash, unlock_at)`.
 
 - **Access:** owner-only (`caller.require_auth()` + owner check).
-- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4), `UpgradeAlreadyPending` (17).
 
 ### `execute_upgrade() -> Result<(), EmitterError>`
 

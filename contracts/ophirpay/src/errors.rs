@@ -691,6 +691,9 @@ pub enum PaymentError {
     // ── Zero Amount Validation (320) ─────────────────────────────
     /// Transfer or payment amount cannot be zero: must be strictly positive
     ZeroAmountNotAllowed = 320,
+    // ── Pending Upgrade Guard (321) ──────────────────────────────
+    /// An upgrade is already pending: cancel it before proposing another
+    UpgradeAlreadyPending = 321,
 }
 
 impl PaymentError {

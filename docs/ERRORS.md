@@ -51,7 +51,7 @@ In the UI these failures are classified into `NETWORK` / `CONTRACT` /
 - **Solution** — the recommended action for the caller (client, operator or
   integrator).
 
-Of the 318 variants, **67 can be returned by the
+Of the 321 variants, **67 can be returned by the
 current contract build**; the rest are reserved for feature families that
 are declared in the enum but have no entry point yet. Those rows are
 marked _Reserved_ so you do not chase a code this deployment cannot
@@ -68,7 +68,7 @@ produce.
 | Amount rejected                               | [5](#err-5)                                                | Amount must be > 0 in base units and fit `i128`.                                                      |
 | Everything reverts at once during an incident | [18](#err-18)                                              | Contract is paused — unwinding is `emergency_unpause_all` (owner).                                    |
 | Multisig execution blocked                    | [22](#err-22), [23](#err-23), [24](#err-24), [25](#err-25) | Configure signers, approve from distinct signers, reach the threshold.                                |
-| Upgrade cannot execute                        | [20](#err-20), [21](#err-21)                               | `propose_upgrade` first, then wait out the timelock.                                                  |
+| Upgrade cannot execute                        | [20](#err-20), [21](#err-21), [321](#err-321)              | `propose_upgrade` first, then wait out the timelock; cancel a pending proposal before re-proposing.   |
 | Vote rejected                                 | [41](#err-41), [43](#err-43), [44](#err-44), [51](#err-51) | Voting window closed, quorum/yes-vote threshold not met, or address already voted.                    |
 | `StreamDurationTooShort` / `TooLong`          | [310](#err-310), [311](#err-311)                           | Duration must be within 60 s – 5 years.                                                               |
 | `MemoTooLong`                                 | [313](#err-313)                                            | Memo ≤ 64 bytes and no control characters.                                                            |
@@ -582,6 +582,12 @@ Codes are grouped exactly as they are laid out in `errors.rs`.
 |                    Code | Name                          | Cause                                       | Solution                                                                                       |
 | ----------------------: | ----------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | <a id="err-318"></a>318 | [`DuplicateSigner`](#err-318) | Duplicate signer address in multisig config | Each signer may appear once in `set_multisig_config`. De-duplicate the list before submitting. |
+
+### Pending Upgrade Guard
+
+|                    Code | Name                                      | Cause                                | Solution                                                                                                                       |
+| ----------------------: | ----------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| <a id="err-321"></a>321 | [`UpgradeAlreadyPending`](#err-321) | An upgrade is already pending | Cancel the pending proposal with `cancel_upgrade` before calling `propose_upgrade` again; the replacement starts a new 24h timer. |
 
 ## Keeping this page accurate
 

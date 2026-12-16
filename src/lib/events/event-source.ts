@@ -18,6 +18,7 @@ import {
 
 import { CHAIN_READ_SOURCE,EMITTER_CONTRACT_ID } from "@/lib/contracts";
 import { NETWORK_PASSPHRASE,SOROBAN_RPC_URL } from "@/lib/stellar";
+import { getResilientRpcServer } from "@/lib/stellar-rpc";
 import { getSorobanTimeoutMs } from "@/lib/timeout";
 
 export interface LiveEvent {
@@ -205,7 +206,9 @@ export function createLiveEventSource(
       if (stopped) return;
       // Explicit, configurable timeout on every poll against the emitter
       // contract so a slow RPC never wedges the stream (issue #747).
-      const server = new rpc.Server(rpcUrl, {
+      // Uses the resilient server so polling fails over to a healthy
+      // fallback RPC when the primary endpoint is down (issue #2307).
+      const server = getResilientRpcServer(rpcUrl, {
         allowHttp: false,
         timeout: getSorobanTimeoutMs(),
       });

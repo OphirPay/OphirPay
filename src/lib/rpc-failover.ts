@@ -5,6 +5,11 @@ import { rpc } from "@stellar/stellar-sdk";
 import { logger } from "@/lib/logger";
 import { recordRpcCall } from "@/lib/metrics-counters";
 import { getFailoverProbeTimeoutMs, getSorobanTimeoutMs } from "@/lib/timeout";
+import {
+  DEFAULT_SECONDARY_RPCS,
+  getPrimaryRpcUrl,
+  getRpcFallbackOverrideUrls,
+} from "@/lib/rpc-circuit-breaker";
 
 /**
  * Soroban RPC failover with caching and circuit breaking.
@@ -25,15 +30,80 @@ import { getFailoverProbeTimeoutMs, getSorobanTimeoutMs } from "@/lib/timeout";
 
 // ── Configuration ──────────────────────────────────────────────
 
-const FALLBACK_RPC_URLS: Record<string, string[]> = {
-  TESTNET: [
-    "https://soroban-testnet.stellar.org:443",
-    "https://rpc-futurenet.stellar.org:443",
-  ],
-  PUBLIC: [
-    "https://soroban.stellar.org:443",
-    "https://mainnet.soroban.rpc.pulse.so:443",
-  ],
+type RpcNetwork = "TESTNET" | "PUBLIC";
+
+/**
+ * Network passphrases used to reject cross-network fallbacks (issue #2308).
+ * A fallback on a different network returns wrong contract state and makes
+ * submissions fail in confusing ways, so it is dropped with a warning.
+ */
+const NETWORK_PASSPHRASES: Record<RpcNetwork, string> = {
+  TESTNET: "Test SDF Network ; September 2015",
+  PUBLIC: "Public Global Stellar Network ; September 2015",
+};
+
+function normalizeNetwork(network: string | undefined): RpcNetwork {
+  return network === "PUBLIC" ? "PUBLIC" : "TESTNET";
+}
+
+function dedupeUrls(urls: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const url of urls) {
+    const trimmed = url.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+/**
+ * Build the ordered RPC URL list for a network: primary first, then the
+ * network-aware defaults (or the `STELLAR_RPC_FALLBACK_URLS` override).
+ * Fallbacks whose `getNetwork()` passphrase differs from the primary's are
+ * logged and dropped.
+ */
+function buildRpcUrls(network: RpcNetwork): string[] {
+  const primary = getPrimaryRpcUrl(network);
+  const override = getRpcFallbackOverrideUrls();
+  const candidates = dedupeUrls(
+    override.length > 0 ? override : DEFAULT_SECONDARY_RPCS[network] ?? []
+  ).filter((url) => url !== primary);
+
+  const expectedPassphrase = NETWORK_PASSPHRASES[network];
+  const accepted: string[] = [];
+
+  for (const url of candidates) {
+    let passphrase: string | null = null;
+    try {
+      passphrase = createRpcServer(url).getNetwork();
+    } catch (err) {
+      logger.warn("RPC fallback dropped: unable to determine network", {
+        url,
+        network,
+        reason: reasonFromError(err),
+      });
+      continue;
+    }
+    if (passphrase !== expectedPassphrase) {
+      logger.warn("RPC fallback dropped: network passphrase mismatch", {
+        url,
+        network,
+        expected: expectedPassphrase,
+        actual: passphrase,
+      });
+      continue;
+    }
+    accepted.push(url);
+  }
+
+  return [primary, ...accepted];
+}
+
+const FALLBACK_RPC_URLS: Record<RpcNetwork, string[]> = {
+  TESTNET: buildRpcUrls("TESTNET"),
+  PUBLIC: buildRpcUrls("PUBLIC"),
 };
 
 /** How long a cached healthy URL is trusted before re-probing. */
@@ -279,7 +349,7 @@ export async function getWorkingRpcServer(
   network: "TESTNET" | "PUBLIC" = "TESTNET"
 ): Promise<rpc.Server> {
   const now = Date.now();
-  const urls = FALLBACK_RPC_URLS[network] ?? FALLBACK_RPC_URLS.TESTNET;
+  const urls = getRpcUrls(network);
 
   if (primaryEndpoint !== urls[0]) {
     primaryEndpoint = urls[0] ?? null;
@@ -324,7 +394,7 @@ export async function getWorkingRpcServer(
 export function getRpcUrls(
   network: "TESTNET" | "PUBLIC" = "TESTNET"
 ): string[] {
-  return FALLBACK_RPC_URLS[network] ?? FALLBACK_RPC_URLS.TESTNET;
+  return FALLBACK_RPC_URLS[normalizeNetwork(network)];
 }
 
 /**
@@ -374,7 +444,7 @@ export function resetRpcState(): void {
   cachedUrl = null;
   cachedAt = 0;
   activeEndpoint = null;
-  primaryEndpoint = FALLBACK_RPC_URLS.TESTNET[0] ?? null;
+  primaryEndpoint = getRpcUrls("TESTNET")[0] ?? null;
   failoverCount = 0;
   recoveries = 0;
   lastTransitionAt = null;

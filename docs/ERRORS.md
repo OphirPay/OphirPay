@@ -585,8 +585,8 @@ Codes are grouped exactly as they are laid out in `errors.rs`.
 
 ### Pending Upgrade Guard
 
-|                    Code | Name                                      | Cause                                | Solution                                                                                                                       |
-| ----------------------: | ----------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+|                    Code | Name                                | Cause                         | Solution                                                                                                                          |
+| ----------------------: | ----------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | <a id="err-321"></a>321 | [`UpgradeAlreadyPending`](#err-321) | An upgrade is already pending | Cancel the pending proposal with `cancel_upgrade` before calling `propose_upgrade` again; the replacement starts a new 24h timer. |
 
 ## Keeping this page accurate

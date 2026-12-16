@@ -151,8 +151,8 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 | 95   | `StakingAlreadyActive`      | Staking already active.                            |
 | 96   | `RewardsPoolEmpty`          | Rewards pool is empty.                             |
 | 97   | `UnstakingPeriodActive`     | Unstaking period active.                           |
-| 98–320 | _(see `PaymentError` enum)_ | Variants added for later feature families.        |
 | 321  | `UpgradeAlreadyPending`     | An upgrade is already pending; cancel it first.    |
+| 98+  | _(reserved)_                | Reserved for future expansion.                     |
 
 ## EmitterError codes
 
@@ -176,7 +176,7 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 | 14    | `CrossContractCallFailed` | Cross-contract call failed.                 |
 | 15    | `InvalidPageBounds`       | Invalid pagination bounds.                  |
 | 16    | `PageLimitExceeded`       | Page size exceeds the allowed limit.        |
-| 17    | `UpgradeAlreadyPending`   | An upgrade is already pending; cancel it first. |
+| 17    | `UpgradeAlreadyPending`   | Upgrade already pending; cancel first.      |
 | 18–99 | _(reserved)_              | Reserved for future expansion.              |
 
 ---

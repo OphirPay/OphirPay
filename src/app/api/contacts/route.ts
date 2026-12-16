@@ -23,7 +23,7 @@ export const GET = withMetrics(
       }
       return successResponse([]);
     } catch (err) {
-      return handleApiError(err);
+      return handleApiError(err, "GET /api/contacts");
     }
   })
 );
@@ -65,7 +65,7 @@ export const POST = withMetrics(
         201
       );
     } catch (err) {
-      return handleApiError(err);
+      return handleApiError(err, "POST /api/contacts");
     }
   })
 );

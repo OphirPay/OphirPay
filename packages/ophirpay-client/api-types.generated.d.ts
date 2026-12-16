@@ -1038,6 +1038,7 @@ export interface ApiResponseBodies {
   postApiRecurring: {
     "201": unknown;
     "400": ErrorResponse;
+    "409": unknown;
   };
   postApiRefunds: {
     "201": unknown;
@@ -1047,6 +1048,7 @@ export interface ApiResponseBodies {
   postApiRequests: {
     "201": unknown;
     "400": ErrorResponse;
+    "409": unknown;
   };
   postApiRequestsIdPaid: {
     "200": unknown;
@@ -1063,6 +1065,7 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": unknown;
   };
   postApiScheduledRun: {
     "200": unknown;
@@ -1574,12 +1577,18 @@ export interface ApiHeaderParams {
   postApiPaymentsCancel: Record<string, never>;
   postApiPaymentsRetry: Record<string, never>;
   postApiRbac: Record<string, never>;
-  postApiRecurring: Record<string, never>;
+  postApiRecurring: {
+    "Idempotency-Key": string;
+  };
   postApiRefunds: Record<string, never>;
-  postApiRequests: Record<string, never>;
+  postApiRequests: {
+    "Idempotency-Key": string;
+  };
   postApiRequestsIdPaid: Record<string, never>;
   postApiRequestsIdRemind: Record<string, never>;
-  postApiScheduled: Record<string, never>;
+  postApiScheduled: {
+    "Idempotency-Key": string;
+  };
   postApiScheduledRun: Record<string, never>;
   postApiSettings: Record<string, never>;
   postApiStreams: {

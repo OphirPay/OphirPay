@@ -157,23 +157,25 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 
 `EmitterError` is defined in `contracts/emitter/src/lib.rs` (line 40).
 
-| Code  | Variant                   | Description                                 |
-| ----- | ------------------------- | ------------------------------------------- |
-| 1     | `NotInitialized`          | Emitter not initialized.                    |
-| 2     | `AlreadyInitialized`      | `init` called twice.                        |
-| 3     | `EventNotFound`           | Event `id` does not exist.                  |
-| 4     | `Unauthorized`            | Caller not authorized / not allowed source. |
-| 5     | `UpgradeNotProposed`      | No upgrade proposed.                        |
-| 6     | `UpgradeTimelockActive`   | Upgrade timelock active.                    |
-| 7     | `ContractPaused`          | Emitter paused.                             |
-| 8     | `InvalidAmount`           | Amount invalid.                             |
-| 9     | `DuplicateEvent`          | Duplicate event.                            |
-| 10    | `MaxEventsReached`        | Event limit reached.                        |
-| 11    | `ReentrantCall`           | Reentrancy guard triggered.                 |
-| 12    | `InvalidTxHash`           | Invalid transaction hash.                   |
-| 13    | `EmitFailed`              | Event emission failed.                      |
-| 14    | `CrossContractCallFailed` | Cross-contract call failed.                 |
-| 20–99 | _(reserved)_              | Reserved for future expansion.              |
+| Code  | Variant                   | Description                                   |
+| ----- | ------------------------- | --------------------------------------------- |
+| 1     | `NotInitialized`          | Emitter not initialized.                      |
+| 2     | `AlreadyInitialized`      | Contract already initialized (legacy `init`). |
+| 3     | `EventNotFound`           | Event `id` does not exist.                    |
+| 4     | `Unauthorized`            | Caller not authorized / not allowed source.   |
+| 5     | `UpgradeNotProposed`      | No upgrade proposed.                          |
+| 6     | `UpgradeTimelockActive`   | Upgrade timelock active.                      |
+| 7     | `ContractPaused`          | Emitter paused.                               |
+| 8     | `InvalidAmount`           | Amount invalid.                               |
+| 9     | `DuplicateEvent`          | Duplicate event.                              |
+| 10    | `MaxEventsReached`        | Event limit reached.                          |
+| 11    | `ReentrantCall`           | Reentrancy guard triggered.                   |
+| 12    | `InvalidTxHash`           | Invalid transaction hash.                     |
+| 13    | `EmitFailed`              | Event emission failed.                        |
+| 14    | `CrossContractCallFailed` | Cross-contract call failed.                   |
+| 15    | `InvalidPageBounds`       | Invalid pagination bounds.                    |
+| 16    | `PageLimitExceeded`       | `limit` exceeds `MAX_PAGE_LIMIT`.             |
+| 20–99 | _(reserved)_              | Reserved for future expansion.                |
 
 ---
 
@@ -181,17 +183,23 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 
 ## Initialization & identity
 
-### `init(owner: Address) -> Result<u32, PaymentError>`
+### `__constructor(env: Env, owner: Address)`
 
-Initializes the contract with `owner` as the owner. Owner must authorize.
+Runs atomically during deployment and sets `owner` as the contract owner. No
+separate `init` transaction is needed, so there is no front-run window between
+deploy and initialization.
 
-- **Access:** owner auth (the new owner).
-- **Errors:** `AlreadyInitialized` (2).
+- **Access:** none beyond the deployment transaction; runs only at deploy time.
 - **Example:**
   ```bash
-  stellar contract invoke --id $CONTRACT --source $OWNER \
-    -- init --owner $OWNER
+  stellar contract deploy --wasm ophirpay_contract.wasm \
+    --source-account $DEPLOYER --network testnet \
+    -- --owner $OWNER
   ```
+
+A legacy `init(owner: Address) -> Result<u32, PaymentError>` entry point is
+retained for ABI compatibility; on constructor-deployed contracts it returns
+`AlreadyInitialized` (2).
 
 ### `get_owner() -> Result<Address, PaymentError>`
 
@@ -926,17 +934,22 @@ returns an empty, untruncated list.
 
 ## Initialization & identity
 
-### `init(owner: Address) -> Result<u32, EmitterError>`
+### `__constructor(env: Env, owner: Address)`
 
-Initializes the emitter with `owner`.
+Runs atomically during deployment and sets `owner` as the emitter owner and
+`EVENT_COUNT` to `0`.
 
-- **Access:** owner auth (the new owner).
-- **Errors:** `AlreadyInitialized` (2).
+- **Access:** none beyond the deployment transaction; runs only at deploy time.
 - **Example:**
   ```bash
-  stellar contract invoke --id $EMITTER --source $OWNER \
-    -- init --owner $OWNER
+  stellar contract deploy --wasm ophirpay_emitter.wasm \
+    --source-account $DEPLOYER --network testnet \
+    -- --owner $OWNER
   ```
+
+A legacy `init(owner: Address) -> Result<u32, EmitterError>` entry point is
+retained for ABI compatibility; on constructor-deployed contracts it returns
+`AlreadyInitialized` (2).
 
 ### `get_owner() -> Result<Address, EmitterError>`
 
@@ -953,8 +966,9 @@ Returns the emitter owner.
 
 Records a payment event and publishes it; returns the event ID.
 
-- **Access:** actor auth (`caller.require_auth()`) **and** allow-list: caller
-  must equal the configured allowed source (or the owner). Rejects with
+- **Access:** actor auth (`caller.require_auth()`) **and** fail-closed
+  allow-list: the owner may always emit; a configured allowed source may emit;
+  while no allowed source is configured, only the owner may emit. Rejects with
   `Unauthorized` otherwise.
 - **Errors:** `NotInitialized` (1), `Unauthorized` (4), `ContractPaused` (7),
   `InvalidAmount` (8), `InvalidTxHash` (12), `MaxEventsReached` (10),
@@ -984,8 +998,10 @@ Returns the number of emitted events.
 
 ### `set_allowed_source(caller: Address, source: Option<Address>) -> Result<(), EmitterError>`
 
-Sets (or clears, with `None`) the allow-listed source contract. When set,
-only this address may call `emit_payment`.
+Sets (or clears, with `None`) the allow-listed source contract. When set, the
+owner and this address may call `emit_payment`; other addresses are rejected.
+When unset, the contract fails closed and only the owner may emit. Set this to
+the OphirPay orchestrator during deployment.
 
 - **Access:** owner-only (`caller.require_auth()` + owner check).
 - **Errors:** `NotInitialized` (1), `Unauthorized` (4).

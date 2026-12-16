@@ -98,9 +98,9 @@ This script is used in CI to guard against accidental testnet/mainnet misconfigu
 
 ### 2.4 Deploy order: emitter → main
 
-Deploy the **emitter first**, then the **main contract** (the main contract is initialized with the emitter ID).
+Deploy the **emitter first**, then the **main contract**. Each contract sets its owner atomically in `__constructor(owner)` during deployment, so there is no separate `init` transaction to front-run. After both exist, link them with `set_emitter` and allow-list the main contract on the emitter with `set_allowed_source`.
 
-#### 2.4.1 Deploy Emitter contract
+#### 2.4.1 Deploy Emitter contract (constructor sets owner)
 
 ```bash
 stellar contract deploy \
@@ -109,24 +109,13 @@ stellar contract deploy \
   --rpc-url "https://soroban.stellar.org:443" \
   --network-passphrase "Public Global Stellar Network ; September 2015" \
   --network public \
-  --fee 10000000
+  --fee 10000000 \
+  -- --owner <OWNER_PUBLIC_KEY>
 
 # Save the returned contract ID → NEXT_PUBLIC_EMITTER_CONTRACT_ID
 ```
 
-#### 2.4.2 Initialize Emitter
-
-```bash
-stellar contract invoke \
-  --id <EMITTER_CONTRACT_ID> \
-  --source <MAINNET_SECRET_KEY> \
-  --rpc-url "https://soroban.stellar.org:443" \
-  --network-passphrase "Public Global Stellar Network ; September 2015" \
-  --network public \
-  -- init --owner <OWNER_PUBLIC_KEY>
-```
-
-#### 2.4.3 Deploy OphirPay main contract
+#### 2.4.2 Deploy OphirPay main contract (constructor sets owner)
 
 ```bash
 stellar contract deploy \
@@ -135,21 +124,32 @@ stellar contract deploy \
   --rpc-url "https://soroban.stellar.org:443" \
   --network-passphrase "Public Global Stellar Network ; September 2015" \
   --network public \
-  --fee 10000000
+  --fee 10000000 \
+  -- --owner <OWNER_PUBLIC_KEY>
 
 # Save the returned contract ID → NEXT_PUBLIC_CONTRACT_ID
 ```
 
-#### 2.4.4 Initialize OphirPay main contract (with emitter)
+#### 2.4.3 Link OphirPay and Emitter (owner-only)
 
 ```bash
+# Point OphirPay at its emitter
 stellar contract invoke \
   --id <CONTRACT_ID> \
   --source <MAINNET_SECRET_KEY> \
   --rpc-url "https://soroban.stellar.org:443" \
   --network-passphrase "Public Global Stellar Network ; September 2015" \
   --network public \
-  -- init --owner <OWNER_PUBLIC_KEY> --emitter <EMITTER_CONTRACT_ID>
+  -- set_emitter --caller <OWNER_PUBLIC_KEY> --emitter <EMITTER_CONTRACT_ID>
+
+# Allow-list OphirPay as the only non-owner event source (fail-closed until set)
+stellar contract invoke \
+  --id <EMITTER_CONTRACT_ID> \
+  --source <MAINNET_SECRET_KEY> \
+  --rpc-url "https://soroban.stellar.org:443" \
+  --network-passphrase "Public Global Stellar Network ; September 2015" \
+  --network public \
+  -- set_allowed_source --caller <OWNER_PUBLIC_KEY> --source <CONTRACT_ID>
 ```
 
 ### 2.5 Post-deploy verification
@@ -174,6 +174,16 @@ stellar contract invoke \
   --network public \
   --send no \
   -- get_owner
+
+# Verify the emitter allow-list points at the main contract
+stellar contract invoke \
+  --id <EMITTER_CONTRACT_ID> \
+  --source <MAINNET_SECRET_KEY> \
+  --rpc-url "https://soroban.stellar.org:443" \
+  --network-passphrase "Public Global Stellar Network ; September 2015" \
+  --network public \
+  --send no \
+  -- get_allowed_source
 
 # Verify payment counter is 0 on a fresh deployment
 stellar contract invoke \

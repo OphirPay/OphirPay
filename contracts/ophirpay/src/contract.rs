@@ -2347,10 +2347,18 @@ impl OphirPayContract {
     ) -> Result<(), PaymentError> {
         caller.require_auth();
         require_owner(&env, &caller)?;
+        if env.storage().instance().has(&UPGRADE_HASH) {
+            return Err(PaymentError::UpgradeAlreadyPending);
+        }
         let unlock_at = env.ledger().timestamp().saturating_add(TMLOCK_DELAY); // 24 hours
         env.storage().instance().set(&UPGRADE_HASH, &new_wasm_hash);
         env.storage().instance().set(&UPGRADE_TIMELOCK, &unlock_at);
         env.storage().instance().extend_ttl(BUMP_MIN_TTL, BUMP_MAX_TTL);
+
+        env.events().publish(
+            (Symbol::new(&env, "upgrade"), Symbol::new(&env, "proposed")),
+            (new_wasm_hash.clone(), unlock_at),
+        );
 
         record_audit(&env, "upgrade_proposed", &caller, 0, "Upgrade proposed");
 

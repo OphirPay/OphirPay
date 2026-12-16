@@ -326,8 +326,13 @@ stellar contract invoke \
 stellar contract invoke --id "$OPHIRPAY" --network "$NET" -- execute_upgrade
 ```
 
-- `propose_upgrade` overwrites any previously proposed hash and restarts the
-  window. `cancel_upgrade` clears the pending hash and timer.
+- `propose_upgrade` rejects a second proposal while one is pending with
+  `UpgradeAlreadyPending` (`321` there, `17` on the emitter); this prevents
+  silently replacing a hash that reviewers may already be checking. Call
+  `cancel_upgrade` first, then `propose_upgrade` to start a fresh 24-hour
+  window. Each proposal emits `("upgrade", "proposed")` with the proposed hash
+  and unlock timestamp so the queued hash can be verified on-chain.
+  `cancel_upgrade` clears the pending hash and timer.
 - `execute_upgrade` fails with `UpgradeTimelockActive` (`21`) before the
   window, and `UpgradeNotProposed` when nothing is queued.
 - **Rollback = the same flow with the previous WASM hash.** The 24-hour delay

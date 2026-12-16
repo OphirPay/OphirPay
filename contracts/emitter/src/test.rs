@@ -403,4 +403,94 @@ mod tests {
         }
         assert_eq!(all_ids.len(), 25);
     }
+
+    #[test]
+    fn test_propose_upgrade_rejects_pending_and_restarts_after_cancel() {
+        use soroban_sdk::testutils::Events as _;
+        use soroban_sdk::xdr::{ContractEventBody, ScVal};
+        use soroban_sdk::TryFromVal;
+
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let addr = env.register(PaymentEventEmitter, (owner.clone(),));
+        let client = PaymentEventEmitterClient::new(&env, &addr);
+        let hash_a = soroban_sdk::BytesN::from_array(&env, &[1; 32]);
+        let hash_b = soroban_sdk::BytesN::from_array(&env, &[2; 32]);
+        let now = 1_000_000u64;
+        env.ledger().set_timestamp(now);
+
+        client.propose_upgrade(&owner, &hash_a);
+
+        let mut proposed_event_found = false;
+        for event in env.events().all().events() {
+            let ContractEventBody::V0(ref v0) = event.body;
+            if v0.topics.len() >= 2 {
+                if let (ScVal::Symbol(s0), ScVal::Symbol(s1)) = (&v0.topics[0], &v0.topics[1]) {
+                    if s0.0.as_slice() == b"upgrade" && s1.0.as_slice() == b"proposed" {
+                        let val = soroban_sdk::Val::try_from_val(&env, &v0.data).unwrap();
+                        let (event_hash, event_unlock): (soroban_sdk::BytesN<32>, u64) =
+                            soroban_sdk::TryFromVal::try_from_val(&env, &val).unwrap();
+                        assert_eq!(event_hash, hash_a);
+                        assert_eq!(event_unlock, now + TMLOCK_DELAY);
+                        proposed_event_found = true;
+                    }
+                }
+            }
+        }
+        assert!(
+            proposed_event_found,
+            "upgrade proposed event with hash missing"
+        );
+
+        assert_eq!(
+            client.try_propose_upgrade(&owner, &hash_b),
+            Err(Ok(EmitterError::UpgradeAlreadyPending))
+        );
+
+        env.as_contract(&addr, || {
+            let stored: soroban_sdk::BytesN<32> = env
+                .storage()
+                .instance()
+                .get(&crate::UPGRADE_HASH)
+                .unwrap();
+            assert_eq!(stored, hash_a);
+            let unlock: u64 = env
+                .storage()
+                .instance()
+                .get(&crate::UPGRADE_TIMELOCK)
+                .unwrap();
+            assert_eq!(unlock, now + TMLOCK_DELAY);
+        });
+
+        let cancel_at = now + TMLOCK_DELAY / 2;
+        env.ledger().set_timestamp(cancel_at);
+        client.cancel_upgrade(&owner);
+        env.as_contract(&addr, || {
+            assert!(!env.storage().instance().has(&crate::UPGRADE_HASH));
+            assert!(!env.storage().instance().has(&crate::UPGRADE_TIMELOCK));
+        });
+
+        client.propose_upgrade(&owner, &hash_b);
+        env.as_contract(&addr, || {
+            let stored: soroban_sdk::BytesN<32> = env
+                .storage()
+                .instance()
+                .get(&crate::UPGRADE_HASH)
+                .unwrap();
+            assert_eq!(stored, hash_b);
+            let unlock: u64 = env
+                .storage()
+                .instance()
+                .get(&crate::UPGRADE_TIMELOCK)
+                .unwrap();
+            assert_eq!(unlock, cancel_at + TMLOCK_DELAY);
+        });
+
+        env.ledger().set_timestamp(now + TMLOCK_DELAY + 1);
+        assert_eq!(
+            client.try_execute_upgrade(),
+            Err(Ok(EmitterError::UpgradeTimelockActive))
+        );
+    }
 }

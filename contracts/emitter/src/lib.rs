@@ -100,7 +100,8 @@ pub enum EmitterError {
     CrossContractCallFailed = 14,
     InvalidPageBounds = 15,
     PageLimitExceeded = 16,
-    // Future Expansion Reserved (20-99) ─────────────────
+    UpgradeAlreadyPending = 17,
+    // Future Expansion Reserved (18-99) ─────────────────
 }
 
 // ── Contract ───────────────────────────────────────────────────
@@ -331,12 +332,19 @@ impl PaymentEventEmitter {
         if caller != owner {
             return Err(EmitterError::Unauthorized);
         }
+        if env.storage().instance().has(&UPGRADE_HASH) {
+            return Err(EmitterError::UpgradeAlreadyPending);
+        }
         let unlock_at = env.ledger().timestamp().saturating_add(TMLOCK_DELAY);
         env.storage().instance().set(&UPGRADE_HASH, &new_wasm_hash);
         env.storage().instance().set(&UPGRADE_TIMELOCK, &unlock_at);
         env.storage()
             .instance()
             .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+        env.events().publish(
+            (Symbol::new(&env, "upgrade"), Symbol::new(&env, "proposed")),
+            (new_wasm_hash.clone(), unlock_at),
+        );
         Ok(())
     }
 

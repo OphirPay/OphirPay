@@ -69,6 +69,46 @@ const STEP_ORDER: PaymentLifecycleState[] = [
   "SUBMITTED",
 ];
 
+/**
+ * Statuses from which a payment may still be cancelled. Once a transaction
+ * has been submitted to the network it can no longer be cancelled, so only
+ * pre-submission states are included.
+ */
+export const CANCELLABLE_PAYMENT_STATUSES = [
+  "CREATED",
+  "PENDING",
+  "SIGNED",
+] as const;
+
+export type CancellablePaymentStatus =
+  (typeof CANCELLABLE_PAYMENT_STATUSES)[number];
+
+/**
+ * Allowed forward transitions between payment statuses. Any status not
+ * present as a key is final and cannot transition further.
+ */
+export const ALLOWED_PAYMENT_TRANSITIONS: Record<string, readonly string[]> = {
+  CREATED: ["SIGNED", "FAILED"],
+  PENDING: ["SIGNED", "SUBMITTED", "FAILED"],
+  SIGNED: ["SUBMITTED", "FAILED"],
+  SUBMITTED: ["CONFIRMED", "FAILED"],
+  CONFIRMED: ["COMPLETED", "FAILED"],
+  COMPLETED: [],
+  FAILED: [],
+  CANCELLED: [],
+};
+
+/**
+ * Return the statuses a payment may currently be in for it to transition to
+ * `targetStatus`. Returns an empty array when no transition is allowed.
+ */
+export function getAllowedSourceStatuses(targetStatus: string): string[] {
+  const target = targetStatus.toUpperCase();
+  return Object.entries(ALLOWED_PAYMENT_TRANSITIONS)
+    .filter(([, targets]) => targets.includes(target))
+    .map(([from]) => from);
+}
+
 export const LIFECYCLE_LABELS: Record<
   PaymentLifecycleState,
   { label: string; description: string }

@@ -596,6 +596,12 @@ enum DeliveryStatus {
 /// Ledger row mirroring an on-chain refund request (request_refund). Kept in
 /// sync with the Soroban contract via onChainId so the UI can map the DB row
 /// to the contract record for approve/process.
+///
+/// Status lifecycle (enforced by PATCH /api/refunds/[id]):
+///   REQUESTED → APPROVED | REJECTED
+///   APPROVED  → PROCESSED
+/// Any other transition is illegal and rejected with 409. `resolvedAt` is set
+/// only when entering a terminal state (REJECTED or PROCESSED).
 model Refund {
   /// Primary key — CUID generated at insert time.
   id          String       @id @default(cuid())
@@ -677,6 +683,9 @@ model AuditLog {
 }
 
 /// Lifecycle of a Refund row, mirroring the on-chain refund state machine.
+/// Allowed transitions: REQUESTED → APPROVED | REJECTED, APPROVED → PROCESSED.
+/// REJECTED and PROCESSED are terminal; `resolvedAt` is set only when entering
+/// one of them.
 enum RefundStatus {
   /// Requested on-chain; awaiting approval.
   REQUESTED

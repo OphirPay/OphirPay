@@ -36,7 +36,7 @@ export const GET = withMetrics("GET /api/escrows/[id]", withRequestLogging(async
     );
 
     if (result.status === "SIMULATION_FAILED" || !result.returnValue) {
-      return notFoundError(`Escrow ${parsed.id} not found`);
+      return notFoundError("Escrow");
     }
 
     return successResponse(result.returnValue);

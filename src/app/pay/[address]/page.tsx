@@ -34,7 +34,7 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
 
   if (!isValidStellarAddress(address)) {
     return (
-      <div className="max-w-lg mx-auto mt-12 animate-fade-in">
+      <main className="max-w-lg mx-auto mt-12 px-4 animate-fade-in">
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-8 text-center">
           <div className="h-16 w-16 mx-auto rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
             <svg
@@ -44,6 +44,8 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
               strokeWidth={2}
               stroke="currentColor"
               className="w-8 h-8 text-red-600 dark:text-red-400"
+              aria-hidden="true"
+              focusable="false"
             >
               <path
                 strokeLinecap="round"
@@ -52,10 +54,13 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
               />
             </svg>
           </div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
             Invalid Payment Link
-          </h2>
-          <p className="text-sm text-red-600 dark:text-red-400 mb-6 max-w-sm mx-auto">
+          </h1>
+          <p
+            id="invalid-payment-link-message"
+            className="text-sm text-red-700 dark:text-red-300 mb-6 max-w-sm mx-auto"
+          >
             The recipient address in this link is not a valid Stellar address.
             Please check the link and try again.
           </p>
@@ -66,7 +71,7 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
             Go to Send
           </a>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -149,5 +154,10 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
   if (memo) search.set("memo", memo);
   if (asset) search.set("asset", asset);
 
-  return <PayHandoff paymentUri={paymentUri} sendHref={`/send?${search.toString()}`} />;
+  return (
+    <main className="max-w-lg mx-auto mt-12 px-4">
+      <h1 className="sr-only">Send a Stellar payment</h1>
+      <PayHandoff paymentUri={paymentUri} sendHref={`/send?${search.toString()}`} />
+    </main>
+  );
 }

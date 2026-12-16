@@ -39,7 +39,7 @@ async function getOwnedWebhook(request: Request, id: string) {
   const webhook = await prisma.webhook.findFirst({
     where: { id, userId: auth.userId },
   });
-  if (!webhook) return { error: notFoundError("Webhook not found") };
+  if (!webhook) return { error: notFoundError("Webhook") };
   return { webhook };
 }
 

@@ -15,7 +15,7 @@ export async function GET(
     const delivery = await prisma.webhookDelivery.findFirst({
       where: { id: deliveryId, webhookId: id, webhook: { userId: auth.userId } },
     });
-    if (!delivery) return notFoundError("Webhook delivery not found");
+    if (!delivery) return notFoundError("Webhook delivery");
     return successResponse(delivery);
   } catch (err) {
     return handleApiError(err, "GET /api/webhooks/[id]/deliveries/[deliveryId]");

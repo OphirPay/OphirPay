@@ -1562,13 +1562,12 @@ mod tests {
     fn test_disable_timelock_is_queued_for_24h() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
         let now = 1_000_000u64;
         env.ledger().set_timestamp(now);
-        let _ = client.init(&owner);
         assert!(client.is_timelock_enabled());
 
         let action_id = client
@@ -1603,13 +1602,12 @@ mod tests {
     fn test_enable_timelock_is_immediate() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
         let now = 1_000_000u64;
         env.ledger().set_timestamp(now);
-        let _ = client.init(&owner);
 
         let disable_id = client
             .set_timelock_enabled(&owner, &false)
@@ -1634,16 +1632,15 @@ mod tests {
     fn test_admin_setters_are_queued_while_disable_is_pending() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let signer = Address::generate(&env);
         let operator = Address::generate(&env);
         let spender = Address::generate(&env);
 
         let now = 1_000_000u64;
         env.ledger().set_timestamp(now);
-        let _ = client.init(&owner);
 
         let disable_id = client
             .set_timelock_enabled(&owner, &false)

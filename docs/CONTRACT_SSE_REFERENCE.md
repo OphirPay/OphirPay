@@ -13,10 +13,10 @@ This document describes how the OphirPay `PaymentEventEmitter` Soroban smart con
 ### `PaymentEvent`
 
 Stored under its event ID in contract persistent storage. Entries are **not
-permanent**: Soroban archives storage whose TTL lapses. Each write bumps the
-entry to `EVENT_TTL_EXTEND_TO` (see [Storage retention](#storage-retention)),
-so an event remains readable for roughly three days after the most recent
-emitter write.
+permanent**: Soroban archives storage whose TTL lapses. Each event is bumped to
+`EVENT_TTL_EXTEND_TO` when it is emitted (see [Storage retention](#storage-retention)),
+so it remains readable for roughly three days after its own write; later
+emitter writes do not refresh older event entries.
 
 | Field       | Type      | Description                                             |
 | ----------- | --------- | ------------------------------------------------------- |
@@ -41,10 +41,13 @@ The emitter keeps its storage policy in named constants in
 | `INSTANCE_TTL_EXTEND_TO` | `50_000` | Instance storage TTL ceiling         |
 
 At roughly five seconds per Stellar ledger, `50_000` ledgers is about
-**three days**. Every successful `emit_payment` write bumps the newly stored
-event and the instance entry back to that ceiling, so the retention window is
-measured from the **most recent emitter write**, not from when a given event
-was emitted.
+**three days**. Every successful `emit_payment` extends the TTL of the newly
+stored event and the instance entry back to that ceiling. Because each event
+has its own persistent key, the retention window is measured from when **that
+event** was emitted: emitting newer events does not keep older entries alive,
+so each event archives once its individual TTL lapses. The instance entry
+(owner/config/counter) remains active as long as contract writes keep extending
+it.
 
 Once an event's persistent entry is archived:
 

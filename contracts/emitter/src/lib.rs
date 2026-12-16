@@ -23,12 +23,13 @@ const EVENT_SCHEMA_VERSION: u32 = 1;
 
 // ── Storage TTL Policy ─────────────────────────────────────────
 // Soroban storage entries expire if not bumped within their TTL (ledgers).
-// Instance entries hold owner/config/counter state; each PaymentEvent lives
-// in its own persistent key. Every write bumps to the same ceiling, so an
-// event stays readable for ~EVENT_TTL_EXTEND_TO ledgers (~3 days at ~5 s per
-// ledger) after the most recent emitter write. Once archived, older events
-// must be restored or read from an off-chain indexer before get_event /
-// get_events can return them. See docs/CONTRACT_SSE_REFERENCE.md.
+// Instance entries hold owner/config/counter state and are bumped on every
+// write; each PaymentEvent lives in its own persistent key and is bumped only
+// when that event is emitted. An event therefore stays readable for up to
+// ~EVENT_TTL_EXTEND_TO ledgers (~3 days at ~5 s per ledger) from its own
+// write, even if newer events continue to be emitted. Once archived, older
+// events must be restored or read from an off-chain indexer before get_event
+// / get_events can return them. See docs/CONTRACT_SSE_REFERENCE.md.
 const EVENT_TTL_THRESHOLD: u32 = 5_000;
 const EVENT_TTL_EXTEND_TO: u32 = 50_000;
 const INSTANCE_TTL_THRESHOLD: u32 = 5_000;

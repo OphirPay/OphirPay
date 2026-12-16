@@ -51,6 +51,6 @@ export const POST = withMetrics("POST /api/governance/execute", withRequestLoggi
 
     return successResponse({ executed: true, proposalId, txHash: result.txHash });
   } catch (error) {
-    return handleApiError(error);
+    return handleApiError(error, "POST /api/governance/execute");
   }
 }));

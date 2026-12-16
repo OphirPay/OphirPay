@@ -43,6 +43,10 @@ vi.mock("@/lib/wallets", () => ({
 
 vi.mock("@/lib/stellar", () => ({
   fetchXlmBalance: vi.fn().mockResolvedValue("10.0000000"),
+  fetchXlmAccountDetails: vi.fn().mockResolvedValue({
+    balance: "10.0000000",
+    subentryCount: 0,
+  }),
 }));
 
 vi.mock("@/lib/client-auth", () => ({

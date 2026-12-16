@@ -10,7 +10,12 @@ import { verifyCsrf } from "@/lib/csrf";
 import { HOOK_PAGE_LIMIT } from "@/lib/hooks-pagination";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { MAX_HOOKS_PER_USER } from "@/lib/rate-limit";
 import { withRequestLogging } from "@/lib/request-logging";
+import {
+  hookLimitError,
+  runSerializableTransaction,
+} from "@/lib/resource-limits";
 import { createHookSchema,validateBody } from "@/lib/validation-schemas";
 import { isSafeWebhookUrl } from "@/lib/webhook-url-guard";
 
@@ -84,14 +89,27 @@ export const POST = withMetrics("POST /api/hooks", withRequestLogging(async func
       );
     }
 
-    const hook = await prisma.notificationHook.create({
-      data: {
-        eventType: parsed.data.eventType,
-        webhookUrl: parsed.data.webhookUrl,
-        onChainId: parsed.data.onChainId ?? null,
-        userId: auth.userId, // never trust a client-supplied userId
-      },
-    });
+    const hook = await runSerializableTransaction(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.notificationHook.count({
+            where: { userId: auth.userId },
+          });
+          if (existing >= MAX_HOOKS_PER_USER) return null;
+
+          return tx.notificationHook.create({
+            data: {
+              eventType: parsed.data.eventType,
+              webhookUrl: parsed.data.webhookUrl,
+              onChainId: parsed.data.onChainId ?? null,
+              userId: auth.userId, // never trust a client-supplied userId
+            },
+          });
+        },
+        { isolationLevel: "Serializable" }
+      )
+    );
+    if (!hook) return hookLimitError();
 
     return successResponse(hook, undefined, 201);
   } catch (err) {

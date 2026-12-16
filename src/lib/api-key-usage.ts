@@ -38,3 +38,23 @@ export function aggregateApiKeyUsage(
     window: totals.get(key.id)?.window ?? 0,
   }));
 }
+
+export interface ApiKeyRequestCount {
+  keyId: string;
+  count: number;
+}
+
+export function aggregateApiKeyUsageFromCounts(
+  keys: ApiKeyUsageInput[],
+  counts: ApiKeyRequestCount[],
+): ApiKeyUsage[] {
+  const totals = new Map(counts.map((row) => [row.keyId, row.count]));
+  return keys.map((key) => {
+    const count = totals.get(key.id) ?? 0;
+    return {
+      ...key,
+      total: count,
+      window: count,
+    };
+  });
+}

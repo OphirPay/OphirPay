@@ -1,9 +1,10 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
-import { useCallback,useEffect, useState } from "react";
+import { useCallback,useEffect, useRef, useState } from "react";
 
 import { Breadcrumb } from "@/components/Breadcrumb";
+import { EmptyState } from "@/components/EmptyState";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -70,6 +71,8 @@ export default function ApiKeysPage() {
   const [creating, setCreating] = useState(false);
   const [newRawKey, setNewRawKey] = useState<string | null>(null);
   const [rotatingId, setRotatingId] = useState<string | null>(null);
+  const createFormRef = useRef<HTMLDivElement | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   // Edit panel
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -107,6 +110,11 @@ export default function ApiKeysPage() {
   useEffect(() => {
     loadKeys();
   }, [loadKeys]);
+
+  const focusCreateForm = useCallback(() => {
+    createFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    nameInputRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const toggleScope = (
     scope: ApiScope,
@@ -255,11 +263,37 @@ export default function ApiKeysPage() {
               </tbody>
             </table>
           </div>
-        ) : <div className="p-10 text-center text-sm text-gray-500 dark:text-gray-400">No API keys yet.</div>}
+        ) : (
+          <EmptyState
+            icon={
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"
+                />
+              </svg>
+            }
+            title="No API keys yet"
+            description="Create an API key with scoped permissions to authenticate requests and track per-key usage."
+            actionLabel="Create API key"
+            onAction={focusCreateForm}
+          />
+        )}
       </Card>
 
       {/* Create card */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-4">
+      <div
+        ref={createFormRef}
+        className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-4 scroll-mt-24"
+      >
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           Create a new API key
         </h2>
@@ -269,6 +303,7 @@ export default function ApiKeysPage() {
             Name
           </label>
           <input
+            ref={nameInputRef}
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -347,9 +382,28 @@ export default function ApiKeysPage() {
         {loading ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>
         ) : keys.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            You have no API keys yet.
-          </p>
+          <EmptyState
+            icon={
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"
+                />
+              </svg>
+            }
+            title="No API keys yet"
+            description="You have no API keys yet. Create one above to start authenticating requests."
+            actionLabel="Create API key"
+            onAction={focusCreateForm}
+          />
         ) : (
           <ul className="space-y-3">
             {keys.map((key) => (

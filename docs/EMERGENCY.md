@@ -28,7 +28,7 @@
 
 Every state-changing control below is **owner-only** on the contract:
 `caller.require_auth()` followed by `require_owner`. The "owner" is the address
-stored by `init(owner)` and readable with `get_owner()`.
+stored by `__constructor(owner)` at deploy time (or the legacy `init(owner)`) and readable with `get_owner()`.
 
 The contract sees the owner as a single Stellar `Address`. N-of-M approval
 ("multisig signers") is therefore enforced **at the Stellar account level**:

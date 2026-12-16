@@ -30,9 +30,8 @@ impl<'a> Fixture<'a> {
         env.ledger().set_timestamp(1_000_000);
 
         let owner = Address::generate(&env);
-        let contract_id = env.register(OphirPayContract, ());
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
-        client.init(&owner);
         client.set_timelock_enabled(&owner, &false);
 
         let asset = Address::generate(&env);

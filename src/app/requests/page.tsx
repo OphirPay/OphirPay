@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
@@ -10,7 +11,11 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { type ApiError,useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
+import {
+  type ApiError,
+  apiFetchWithMeta,
+  useApiMutation,
+} from "@/hooks/useApiQuery";
 import { useWallet } from "@/hooks/useMultiWallet";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { getAssetInfo } from "@/lib/assets";
@@ -63,12 +68,26 @@ export default function RequestsPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
-    data: rawRequests,
+    data: requestsPages,
     isLoading: loading,
-  } = useApiQuery<RequestData[]>(["requests"], "/api/requests", {
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["requests"],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: "50" });
+      if (pageParam) params.set("cursor", pageParam);
+      return apiFetchWithMeta<RequestData[]>(`/api/requests?${params.toString()}`);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasMore && lastPage.meta.nextCursor
+        ? lastPage.meta.nextCursor
+        : undefined,
     refetchInterval: 60_000,
   });
-  const requests = Array.isArray(rawRequests) ? rawRequests : [];
+  const requests = requestsPages?.pages.flatMap((page) => page.data ?? []) ?? [];
 
   const createMutation = useApiMutation<CreateRequestBody, RequestData>(
     "/api/requests",
@@ -283,6 +302,18 @@ export default function RequestsPage() {
               </div>
             </div>
           ))}
+          {hasNextPage && (
+            <div className="flex justify-center pt-2">
+              <button
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+                data-testid="load-more-requests"
+                className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+              >
+                {isFetchingNextPage ? "Loading more..." : "Load more"}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

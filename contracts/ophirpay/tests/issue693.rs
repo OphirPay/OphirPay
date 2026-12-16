@@ -7,11 +7,10 @@ use soroban_sdk::{testutils::Address as _, Address, Env};
 fn test_missing_hook_error() {
     let env = Env::default();
     env.mock_all_auths();
-    let contract_id = env.register(OphirPayContract, ());
+    let owner = Address::generate(&env);
+    let contract_id = env.register(OphirPayContract, (owner.clone(),));
     let client = OphirPayContractClient::new(&env, &contract_id);
     
-    let owner = Address::generate(&env);
-    client.init(&owner);
 
     let caller = Address::generate(&env);
     let res = client.try_unregister_hook(&caller, &999);
@@ -22,11 +21,10 @@ fn test_missing_hook_error() {
 fn test_no_pending_owner_error() {
     let env = Env::default();
     env.mock_all_auths();
-    let contract_id = env.register(OphirPayContract, ());
+    let owner = Address::generate(&env);
+    let contract_id = env.register(OphirPayContract, (owner.clone(),));
     let client = OphirPayContractClient::new(&env, &contract_id);
     
-    let owner = Address::generate(&env);
-    client.init(&owner);
 
     let caller = Address::generate(&env);
     let res = client.try_accept_ownership(&caller);

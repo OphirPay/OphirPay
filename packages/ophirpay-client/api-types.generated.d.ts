@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 106 operations and 23 component schemas from
+// 107 operations and 24 component schemas from
 // the committed OpenAPI document. Regenerate after editing the spec.
 
 // ── Component schemas ─────────────────────────────────────────
@@ -194,6 +194,32 @@ export interface PaginatedBatches {
     page?: number;
     limit?: number;
     total?: number;
+    nextCursor?: string | null;
+    hasMore?: boolean;
+  };
+}
+
+export interface PaginatedPaymentRequests {
+  success: true;
+  data: Array<{
+    id?: string;
+    amount?: number;
+    assetCode?: string;
+    assetIssuer?: string | null;
+    status?: string;
+    description?: string | null;
+    recipientAddress?: string | null;
+    dueDate?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
+  }>;
+  meta: {
+    page?: number;
+    limit?: number;
+    total?: number;
+    totalPages?: number;
+    hasNext?: boolean;
+    hasPrev?: boolean;
     nextCursor?: string | null;
     hasMore?: boolean;
   };
@@ -778,7 +804,9 @@ export interface ApiResponseBodies {
     "200": unknown;
   };
   getApiRequests: {
-    "200": unknown;
+    "200": PaginatedPaymentRequests;
+    "400": ErrorResponse;
+    "401": ErrorResponse;
   };
   getApiRequestsExpire: {
     "200": unknown;
@@ -953,6 +981,7 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": ErrorResponse;
   };
   postApiJobsProcessDueRecurring: {
     "200": unknown;
@@ -1035,6 +1064,7 @@ export interface ApiResponseBodies {
   postApiRecurring: {
     "201": unknown;
     "400": ErrorResponse;
+    "409": unknown;
   };
   postApiRefunds: {
     "201": unknown;
@@ -1044,6 +1074,7 @@ export interface ApiResponseBodies {
   postApiRequests: {
     "201": unknown;
     "400": ErrorResponse;
+    "409": unknown;
   };
   postApiRequestsIdPaid: {
     "200": unknown;
@@ -1060,6 +1091,7 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": unknown;
   };
   postApiScheduledRun: {
     "200": unknown;
@@ -1076,6 +1108,7 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": ErrorResponse;
   };
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: {
     "200": unknown;
@@ -1378,7 +1411,11 @@ export interface ApiQueryParams {
   getApiRefunds: {
     analytics?: boolean;
   };
-  getApiRequests: Record<string, never>;
+  getApiRequests: {
+    page?: number;
+    limit?: number;
+    cursor?: string;
+  };
   getApiRequestsExpire: Record<string, never>;
   getApiScheduled: {
     page?: number;
@@ -1561,12 +1598,18 @@ export interface ApiHeaderParams {
   postApiPaymentsCancel: Record<string, never>;
   postApiPaymentsRetry: Record<string, never>;
   postApiRbac: Record<string, never>;
-  postApiRecurring: Record<string, never>;
+  postApiRecurring: {
+    "Idempotency-Key": string;
+  };
   postApiRefunds: Record<string, never>;
-  postApiRequests: Record<string, never>;
+  postApiRequests: {
+    "Idempotency-Key": string;
+  };
   postApiRequestsIdPaid: Record<string, never>;
   postApiRequestsIdRemind: Record<string, never>;
-  postApiScheduled: Record<string, never>;
+  postApiScheduled: {
+    "Idempotency-Key": string;
+  };
   postApiScheduledRun: Record<string, never>;
   postApiStreams: {
     "Idempotency-Key": string;

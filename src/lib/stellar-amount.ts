@@ -2,63 +2,71 @@
 
 export const STROOPS_PER_XLM = BigInt(10_000_000);
 
-/** Minimum XLM reserve (1 XLM base reserve) in stroops. */
-export const MINIMUM_XLM_RESERVE_STROOPS = STROOPS_PER_XLM;
+/** Stellar base reserve: 0.5 XLM per ledger entry, in stroops. */
+export const BASE_RESERVE_STROOPS = BigInt(5_000_000);
 
-export interface SpendableBalanceCheck {
-  sufficient: boolean;
-  balanceStroops: bigint;
-  amountStroops: bigint;
-  feeStroops: bigint;
-  reserveStroops: bigint;
-  requiredStroops: bigint;
-  spendableStroops: bigint;
-  shortfallStroops: bigint;
+/** An account always reserves its own entry plus the account's base entry. */
+export const BASE_ACCOUNT_RESERVE_ENTRIES = BigInt(2);
+
+function toSafeNonNegativeInt(value: number | string | bigint | null | undefined): bigint {
+  if (value === null || value === undefined) return BigInt(0);
+  if (typeof value === "bigint") return value > BigInt(0) ? value : BigInt(0);
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return BigInt(0);
+  return BigInt(Math.floor(parsed));
 }
 
 /**
- * Maximum amount that can leave the account while keeping the reserve and
- * paying the fee. Never negative.
+ * Minimum XLM balance a Stellar account must keep: (2 + subentries) × 0.5 XLM.
+ * Trustlines, signers, data entries and offers each count as a subentry.
  */
-export function getSpendableBalance(
-  balanceStroops: bigint,
-  feeStroops: bigint = BigInt(0),
-  reserveStroops: bigint = MINIMUM_XLM_RESERVE_STROOPS
+export function minimumAccountReserveStroops(
+  subentryCount: number | null | undefined = 0,
 ): bigint {
-  const spendable = balanceStroops - feeStroops - reserveStroops;
-  return spendable > BigInt(0) ? spendable : BigInt(0);
+  return (
+    BASE_ACCOUNT_RESERVE_ENTRIES + toSafeNonNegativeInt(subentryCount)
+  ) * BASE_RESERVE_STROOPS;
+}
+
+/** Total transaction fee in stroops for a given number of operations. */
+export function estimateTransactionFeeStroops(
+  feePerOperationStroops: number | string | bigint | null | undefined,
+  operations: number = 1,
+): bigint {
+  return (
+    toSafeNonNegativeInt(feePerOperationStroops) *
+    toSafeNonNegativeInt(operations || 1)
+  );
+}
+
+export interface SpendableXlmParams {
+  balance: string | number | bigint;
+  subentryCount?: number | null;
+  feePerOperationStroops?: number | string | bigint | null;
+  operations?: number;
 }
 
 /**
- * Check whether `amountStroops + feeStroops + reserveStroops` fits in the
- * account balance, returning the full breakdown for user-facing errors.
+ * XLM that can actually be sent without dropping the account below its
+ * minimum reserve or failing to cover the transaction fee:
+ * balance − (2 + subentries) × 0.5 XLM − fee. Clamped at zero.
  */
-export function evaluateSpendableBalance(
-  balanceStroops: bigint,
-  amountStroops: bigint,
-  feeStroops: bigint = BigInt(0),
-  reserveStroops: bigint = MINIMUM_XLM_RESERVE_STROOPS
-): SpendableBalanceCheck {
-  const requiredStroops = amountStroops + feeStroops + reserveStroops;
-  const spendableStroops = getSpendableBalance(
-    balanceStroops,
-    feeStroops,
-    reserveStroops
-  );
-  const shortfallStroops =
-    requiredStroops > balanceStroops
-      ? requiredStroops - balanceStroops
-      : BigInt(0);
-  return {
-    sufficient: shortfallStroops === BigInt(0),
-    balanceStroops,
-    amountStroops,
-    feeStroops,
-    reserveStroops,
-    requiredStroops,
-    spendableStroops,
-    shortfallStroops,
-  };
+export function calculateSpendableXlmStroops({
+  balance,
+  subentryCount = 0,
+  feePerOperationStroops = 100,
+  operations = 1,
+}: SpendableXlmParams): bigint {
+  const balanceStroops =
+    typeof balance === "bigint"
+      ? balance
+      : parseXlmAmount(String(balance));
+  if (balanceStroops === null || balanceStroops < BigInt(0)) return BigInt(0);
+
+  const reserve = minimumAccountReserveStroops(subentryCount);
+  const fee = estimateTransactionFeeStroops(feePerOperationStroops, operations);
+  const remaining = balanceStroops - reserve - fee;
+  return remaining > BigInt(0) ? remaining : BigInt(0);
 }
 
 export function parseXlmAmount(value: string): bigint | null {

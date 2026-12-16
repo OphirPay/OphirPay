@@ -7,11 +7,10 @@ fn test_propose_upgrade_timestamp_saturation() {
     let env = Env::default();
     env.mock_all_auths();
     
-    let contract_id = env.register_contract(None, OphirPayContract);
+    let admin = Address::generate(&env);
+    let contract_id = env.register(OphirPayContract, (admin.clone(),));
     let client = OphirPayContractClient::new(&env, &contract_id);
     
-    let admin = Address::generate(&env);
-    client.init(&admin);
     
     let new_wasm_hash = BytesN::from_array(&env, &[0; 32]);
     
@@ -29,13 +28,11 @@ use ophirpay_emitter::{PaymentEventEmitter, PaymentEventEmitterClient};
 fn test_emitter_propose_upgrade_timestamp_saturation() {
     let env = Env::default();
     env.mock_all_auths();
-    
-    let contract_id = env.register_contract(None, PaymentEventEmitter);
-    let client = PaymentEventEmitterClient::new(&env, &contract_id);
-    
+
     let admin = Address::generate(&env);
-    client.init(&admin);
-    
+    let contract_id = env.register(PaymentEventEmitter, (admin.clone(),));
+    let client = PaymentEventEmitterClient::new(&env, &contract_id);
+
     let new_wasm_hash = BytesN::from_array(&env, &[0; 32]);
     
     env.ledger().with_mut(|li| {

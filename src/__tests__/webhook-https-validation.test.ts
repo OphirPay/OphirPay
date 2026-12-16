@@ -10,14 +10,22 @@ import {
   webhookUrlSchema,
 } from "@/lib/validation/webhook";
 
-vi.mock("@/lib/prisma", () => ({
-  default: {
-    webhook: {
-      create: vi.fn(),
-      findMany: vi.fn(),
+vi.mock("@/lib/prisma", () => {
+  const webhook = {
+    create: vi.fn(),
+    findMany: vi.fn(),
+    count: vi.fn().mockResolvedValue(0),
+  };
+  return {
+    default: {
+      webhook,
+      $transaction: vi.fn(
+        async (callback: (tx: { webhook: typeof webhook }) => Promise<unknown>) =>
+          callback({ webhook })
+      ),
     },
-  },
-}));
+  };
+});
 
 vi.mock("@/lib/auth-session", () => ({
   getAuthContext: vi.fn(),
@@ -46,6 +54,7 @@ describe("Webhook HTTPS Protocol Enforcement (#1954)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authMock.mockResolvedValue({ userId: "user-123" } as never);
+    vi.mocked(prisma.webhook.count).mockResolvedValue(0);
     webhookCreateMock.mockResolvedValue({
       id: "wh-1",
       url: "https://example.com/webhook",

@@ -403,6 +403,12 @@ export const API_KEY_MUTATION_MAX = 10;
 /** Maximum simultaneously active (unrevoked, unrotated, unexpired) keys. */
 export const MAX_ACTIVE_API_KEYS = 5;
 
+/** Maximum webhook endpoints a single account may register. */
+export const MAX_WEBHOOKS_PER_USER = 20;
+
+/** Maximum notification hooks a single account may register. */
+export const MAX_HOOKS_PER_USER = 20;
+
 export interface ApiKeyMutationQuota {
   /** Whether the operation may proceed. */
   allowed: boolean;

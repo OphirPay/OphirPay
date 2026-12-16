@@ -3,10 +3,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  evaluateSpendableBalance,
+  calculateSpendableXlmStroops,
+  estimateTransactionFeeStroops,
+  formatXlmAmount,
   formatXlmStroops,
-  getSpendableBalance,
-  MINIMUM_XLM_RESERVE_STROOPS,
+  minimumAccountReserveStroops,
   parseXlmAmount,
 } from "@/lib/stellar-amount";
 
@@ -28,30 +29,48 @@ describe("XLM amount helpers", () => {
     expect(formatXlmStroops(1)).toBe("0.0000001 XLM");
   });
 
-  it("subtracts the reserve and fee from the spendable balance", () => {
-    const balance = parseXlmAmount("100")!;
-    expect(getSpendableBalance(balance, BigInt(100))).toBe(
-      balance - BigInt(100) - MINIMUM_XLM_RESERVE_STROOPS
-    );
-    expect(getSpendableBalance(BigInt(5_000_000))).toBe(BigInt(0));
+  it("calculates the minimum reserve from subentries", () => {
+    // Base account = 2 entries × 0.5 XLM = 1 XLM.
+    expect(minimumAccountReserveStroops(0)).toBe(BigInt(10_000_000));
+    expect(minimumAccountReserveStroops(3)).toBe(BigInt(25_000_000));
+    expect(minimumAccountReserveStroops()).toBe(BigInt(10_000_000));
   });
 
-  it("checks the exact amount + fee + reserve boundary", () => {
-    const amount = parseXlmAmount("99")!;
-    const fee = BigInt(100); // 100 stroops = 0.00001 XLM
-    const exactBalance = amount + fee + MINIMUM_XLM_RESERVE_STROOPS;
+  it("computes spendable XLM after reserve and per-operation fees", () => {
+    const spendable = calculateSpendableXlmStroops({
+      balance: "100.0000000",
+      subentryCount: 0,
+      feePerOperationStroops: 100,
+      operations: 1,
+    });
+    expect(spendable).toBe(BigInt(989_999_900));
+    expect(formatXlmAmount(spendable)).toBe("98.99999");
 
-    const exact = evaluateSpendableBalance(exactBalance, amount, fee);
-    expect(exact.sufficient).toBe(true);
-    expect(exact.shortfallStroops).toBe(BigInt(0));
-    expect(exact.requiredStroops).toBe(exactBalance);
+    const withSubentries = calculateSpendableXlmStroops({
+      balance: "100",
+      subentryCount: 3,
+      feePerOperationStroops: "1000",
+      operations: 2,
+    });
+    // 100 - (2 + 3) * 0.5 - 0.0002 = 97.4998
+    expect(formatXlmAmount(withSubentries)).toBe("97.4998");
+    expect(estimateTransactionFeeStroops(1000, 2)).toBe(BigInt(2000));
+  });
 
-    const oneStroopShort = evaluateSpendableBalance(
-      exactBalance - BigInt(1),
-      amount,
-      fee
-    );
-    expect(oneStroopShort.sufficient).toBe(false);
-    expect(oneStroopShort.shortfallStroops).toBe(BigInt(1));
+  it("clamps spendable XLM at zero when the reserve and fee exceed the balance", () => {
+    expect(
+      calculateSpendableXlmStroops({
+        balance: "1.0000000",
+        subentryCount: 0,
+        feePerOperationStroops: 100,
+        operations: 1,
+      })
+    ).toBe(BigInt(0));
+    expect(
+      calculateSpendableXlmStroops({
+        balance: "not-a-number",
+        subentryCount: 0,
+      })
+    ).toBe(BigInt(0));
   });
 });

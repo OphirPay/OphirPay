@@ -61,8 +61,8 @@ produce.
 
 | What you see                                  | Code                                                       | Likely fix                                                                                            |
 | --------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Every call reverts right after deploy         | [1](#err-1)                                                | Run `init(owner)` once.                                                                               |
-| Second deploy script run fails on `init`      | [2](#err-2)                                                | Skip `init` if `get_version()` already answers.                                                       |
+| Every call reverts right after deploy         | [1](#err-1)                                                | Deploy with constructor args (`-- --owner <ADDR>`) so ownership is initialized atomically.            |
+| Second deploy script run fails on `init`      | [2](#err-2)                                                | Constructor deployments are already initialized; skip the legacy `init` call.                         |
 | Payment/escrow/stream/recurring id not found  | [3](#err-3), [8](#err-8), [11](#err-11), [30](#err-30)     | Ids are contract-assigned and grow from 1 — use the id the create call returned.                      |
 | `Unauthorized` or `NotARoleHolder`            | [4](#err-4), [27](#err-27)                                 | Call from the owner/payer/arbiter the entry point expects, or grant the role.                         |
 | Amount rejected                               | [5](#err-5)                                                | Amount must be > 0 in base units and fit `i128`.                                                      |
@@ -416,18 +416,18 @@ it add curated recommended actions and mark variants reserved for future builds.
 
 ### Core Errors
 
-|                  Code | Name                                | Cause                                           | Solution                                                                                                                     |
-| --------------------: | ----------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-|   <a id="err-1"></a>1 | [`NotInitialized`](#err-1)          | Contract not initialized: call init() first     | Call `init(owner)` once from the deployer, before any other entry point. Getters fail too until the contract is initialised. |
-|   <a id="err-2"></a>2 | [`AlreadyInitialized`](#err-2)      | Contract already initialized                    | Do not call `init` twice. To hand over control use `transfer_ownership` and have the new owner call `accept_ownership`.      |
-|   <a id="err-3"></a>3 | [`PaymentNotFound`](#err-3)         | Payment not found                               | Pass an existing `payment_id` — ids come from `record_payment` and grow from 1 (`get_payments_range` lists them).            |
-|   <a id="err-4"></a>4 | [`Unauthorized`](#err-4)            | Unauthorized: caller does not have permission   | Call from the address the entry point expects (owner, payer, arbiter) or grant the required RBAC role with `grant_role`.     |
-|   <a id="err-5"></a>5 | [`InvalidAmount`](#err-5)           | Invalid amount: must be greater than zero       | Send an amount greater than zero in the token's base units, and reject values that would overflow `i128`.                    |
-|   <a id="err-6"></a>6 | [`EscrowNotDue`](#err-6)            | Escrow not yet due: deadline has not passed     | Wait until ledger time is at or past the escrow deadline, then call `release_escrow` / `claim_escrow`.                       |
-|   <a id="err-7"></a>7 | [`EscrowAlreadyReleased`](#err-7)   | Escrow already released                         | The escrow is terminal. Treat a repeat call as success and read `get_escrow` for the final state.                            |
-|   <a id="err-8"></a>8 | [`EscrowNotFound`](#err-8)          | Escrow not found                                | Use an `escrow_id` returned by `create_escrow`; ids grow from 1.                                                             |
-|   <a id="err-9"></a>9 | [`StreamNotStarted`](#err-9)        | Stream not started: start time is in the future | Wait until ledger time reaches the stream start, then call `claim_stream`.                                                   |
-| <a id="err-10"></a>10 | [`StreamAlreadyCancelled`](#err-10) | Stream already cancelled                        | The stream is terminal. Read `get_stream` for the claimed and refunded amounts instead of retrying.                          |
+|                  Code | Name                                | Cause                                           | Solution                                                                                                                             |
+| --------------------: | ----------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+|   <a id="err-1"></a>1 | [`NotInitialized`](#err-1)          | Contract not initialized: deploy without owner  | Deploy with `-- --owner <ADDR>` so `__constructor` initializes ownership atomically; legacy deployments may call `init(owner)` once. |
+|   <a id="err-2"></a>2 | [`AlreadyInitialized`](#err-2)      | Contract already initialized                    | Do not call `init` twice. To hand over control use `transfer_ownership` and have the new owner call `accept_ownership`.              |
+|   <a id="err-3"></a>3 | [`PaymentNotFound`](#err-3)         | Payment not found                               | Pass an existing `payment_id` — ids come from `record_payment` and grow from 1 (`get_payments_range` lists them).                    |
+|   <a id="err-4"></a>4 | [`Unauthorized`](#err-4)            | Unauthorized: caller does not have permission   | Call from the address the entry point expects (owner, payer, arbiter) or grant the required RBAC role with `grant_role`.             |
+|   <a id="err-5"></a>5 | [`InvalidAmount`](#err-5)           | Invalid amount: must be greater than zero       | Send an amount greater than zero in the token's base units, and reject values that would overflow `i128`.                            |
+|   <a id="err-6"></a>6 | [`EscrowNotDue`](#err-6)            | Escrow not yet due: deadline has not passed     | Wait until ledger time is at or past the escrow deadline, then call `release_escrow` / `claim_escrow`.                               |
+|   <a id="err-7"></a>7 | [`EscrowAlreadyReleased`](#err-7)   | Escrow already released                         | The escrow is terminal. Treat a repeat call as success and read `get_escrow` for the final state.                                    |
+|   <a id="err-8"></a>8 | [`EscrowNotFound`](#err-8)          | Escrow not found                                | Use an `escrow_id` returned by `create_escrow`; ids grow from 1.                                                                     |
+|   <a id="err-9"></a>9 | [`StreamNotStarted`](#err-9)        | Stream not started: start time is in the future | Wait until ledger time reaches the stream start, then call `claim_stream`.                                                           |
+| <a id="err-10"></a>10 | [`StreamAlreadyCancelled`](#err-10) | Stream already cancelled                        | The stream is terminal. Read `get_stream` for the claimed and refunded amounts instead of retrying.                                  |
 
 ### Stream + Batch Errors
 

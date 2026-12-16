@@ -52,4 +52,18 @@ describe("Sidebar", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
   });
+
+  it("ignores non-decimal and non-numeric keyboard shortcuts", () => {
+    render(<Sidebar />);
+
+    for (const key of ["0x2", "not-a-number"]) {
+      const event = new KeyboardEvent("keydown", {
+        key,
+        ctrlKey: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+  });
 });

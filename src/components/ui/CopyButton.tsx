@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
-import { useCallback, useState } from "react";
-
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/utils";
 
 interface CopyButtonProps {
@@ -19,18 +18,13 @@ interface CopyButtonProps {
  * a brief "Copied" confirmation state.
  */
 export function CopyButton({ value, label = "Copy", className, title }: CopyButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const { copy, state } = useCopyToClipboard();
+  const copied = state.copied;
 
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard API unavailable — fall back to a no-op state reset
-      setCopied(false);
-    }
-  }, [value]);
+  const handleCopy = () => {
+    // Failures leave the button in its idle state; the hook records the error.
+    void copy(value);
+  };
 
   return (
     <button

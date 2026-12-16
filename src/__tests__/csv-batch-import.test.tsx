@@ -235,6 +235,59 @@ describe("CsvBatchImport", () => {
     expect(screen.getByTestId("csv-status")).toHaveTextContent(
       /fix the highlighted fields/i
     );
+    expect(screen.getByTestId("csv-memo-counter-1")).toHaveTextContent(
+      "15 chars · 30/28 bytes · 2 bytes over limit"
+    );
+    expect(screen.getByTestId("csv-memo-counter-1-badge")).toHaveTextContent(
+      "Over limit"
+    );
+  });
+
+  it("updates the memo byte counter on every keystroke and clears errors when fixed", async () => {
+    const { onValidityChange } = setup();
+    await uploadFile(
+      screen.getByTestId("csv-file-input") as HTMLInputElement,
+      csvFile(`address,amount,memo\n${VALID_ADDRESS},100,hi\n`)
+    );
+
+    const counter = await screen.findByTestId("csv-memo-counter-1");
+    expect(counter).toHaveTextContent(
+      "2 chars · 2/28 bytes · 26 bytes remaining"
+    );
+    expect(screen.queryByTestId("csv-memo-counter-1-badge")).toBeNull();
+
+    const memoInput = screen.getByDisplayValue("hi");
+
+    fireEvent.change(memoInput, { target: { value: "a".repeat(24) } });
+    expect(counter).toHaveTextContent(
+      "24 chars · 24/28 bytes · 4 bytes remaining"
+    );
+    expect(screen.getByTestId("csv-memo-counter-1-badge")).toHaveTextContent(
+      "Approaching limit"
+    );
+    expect(onValidityChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.change(memoInput, { target: { value: "a".repeat(29) } });
+    expect(counter).toHaveTextContent(
+      "29 chars · 29/28 bytes · 1 byte over limit"
+    );
+    expect(screen.getByTestId("csv-memo-counter-1-badge")).toHaveTextContent(
+      "Over limit"
+    );
+    await waitFor(() => {
+      expect(onValidityChange).toHaveBeenLastCalledWith(false);
+    });
+
+    fireEvent.change(memoInput, { target: { value: "é".repeat(14) } });
+    expect(counter).toHaveTextContent(
+      "14 chars · 28/28 bytes · 0 bytes remaining"
+    );
+    expect(screen.getByTestId("csv-memo-counter-1-badge")).toHaveTextContent(
+      "Approaching limit"
+    );
+    await waitFor(() => {
+      expect(onValidityChange).toHaveBeenLastCalledWith(true);
+    });
   });
 
   it("exports verified batch rows to CSV with Recipient, Amount, Asset, Memo columns and quotes commas (#1910)", async () => {

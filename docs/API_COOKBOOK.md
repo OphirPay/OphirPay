@@ -52,7 +52,7 @@ Complete list of every endpoint declared in [`docs/openapi.yaml`](openapi.yaml).
 | `/api/auth/session`                                    | GET, POST, DELETE        |
 | `/api/csrf`                                            | GET                      |
 | `/api/contacts`                                        | GET, POST                |
-| `/api/export/csv`                                      | GET                      |
+| `/api/export/csv` (deprecated)                         | GET                      |
 | `/api/payments`                                        | GET, POST                |
 | `/api/payments/{id}`                                   | GET, PATCH, DELETE       |
 | `/api/payments/retry`                                  | POST                     |
@@ -1105,12 +1105,17 @@ curl -X POST "https://api.ophirpay.com/api/contacts" \
 
 ## 15. Export, Settings & Transactions
 
-### Export Payments to CSV (`/api/export/csv`)
+### Export Payments to CSV (`/api/payments/export?format=csv`)
 
 ```bash
-curl "https://api.ophirpay.com/api/export/csv" \
+curl "https://api.ophirpay.com/api/payments/export?format=csv" \
   -H "Authorization: Bearer ophir_live_sk_8f7b2c9e4a1d0f"
 ```
+
+> **Deprecated alias:** `/api/export/csv` still works, delegates to
+> `/api/payments/export?format=csv` (same filters, streaming and quota), and
+> returns `Deprecation: true` with a `Link` header pointing to the successor
+> endpoint. Prefer the new path for all new integrations.
 
 ### Retrieve Settings (`/api/settings`)
 

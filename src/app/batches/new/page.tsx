@@ -5,6 +5,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { MemoByteCounter } from "@/components/batch/MemoByteCounter";
 import { AddressBookMultiSelect } from "@/components/batches/AddressBookMultiSelect";
 import { CsvBatchImport, type CsvRecipientRow } from "@/components/CsvBatchImport";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -404,6 +405,7 @@ export default function NewBatchPage() {
     const n = parseFloat(r.amount);
     return sum + (isNaN(n) ? 0 : n);
   }, 0);
+  const hasInvalidMemo = recipients.some((r) => validateMemo(r.memo) !== null);
 
   // ── Not connected ───────────────────────────────────────
 
@@ -879,7 +881,7 @@ export default function NewBatchPage() {
         {/* Submit */}
         <button
           onClick={handleSend}
-          disabled={isSubmitting || (mode === "csv" && !csvValid)}
+          disabled={isSubmitting || (mode === "csv" ? !csvValid : hasInvalidMemo)}
           className="w-full py-3 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white font-medium text-sm hover:from-ophir-700 hover:to-stellar disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg shadow-ophir-500/25 active:scale-[0.98] flex items-center justify-center gap-2"
         >
           {isSubmitting ? (
@@ -980,6 +982,7 @@ function RecipientRow({
   disabled: boolean;
   canRemove: boolean;
 }) {
+  const memoError = validateMemo(recipient.memo);
   return (
     <div className="p-3 sm:p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-3">
       <div className="flex items-center justify-between">
@@ -1030,17 +1033,27 @@ function RecipientRow({
           </span>
         </div>
 
-        <input
-          type="text"
-          value={recipient.memo}
-          onChange={(e) =>
-            onChange(recipient.id, "memo", e.target.value)
-          }
-          disabled={disabled}
-          placeholder="Memo (optional)"
-          maxLength={28}
-          className="w-full px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-ophir-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
-        />
+        <div>
+          <input
+            type="text"
+            value={recipient.memo}
+            onChange={(e) =>
+              onChange(recipient.id, "memo", e.target.value)
+            }
+            disabled={disabled}
+            placeholder="Memo (optional)"
+            aria-invalid={!!memoError}
+            className={`w-full px-3 py-2.5 rounded-lg border bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+              memoError
+                ? "border-red-500 dark:border-red-500 focus:ring-red-500/30 focus:border-transparent"
+                : "border-gray-200 dark:border-gray-700 focus:ring-ophir-500 focus:border-transparent"
+            }`}
+          />
+          <MemoByteCounter
+            value={recipient.memo}
+            testId={`manual-memo-counter-${index + 1}`}
+          />
+        </div>
       </div>
     </div>
   );

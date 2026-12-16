@@ -663,7 +663,9 @@ export interface ApiResponseBodies {
   };
   getApiExportCsv: {
     "200": string;
+    "400": ProblemDetails;
     "401": ErrorResponse;
+    "429": ProblemDetails;
   };
   getApiFeeConfig: {
     "200": unknown;

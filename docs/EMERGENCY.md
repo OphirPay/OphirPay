@@ -212,13 +212,13 @@ it after the window.
 
 ### 4.1 Which calls are timelocked
 
-| Setter                      | Queued action             |
-| --------------------------- | ------------------------- |
-| `set_fee_config(...)`       | Fee configuration         |
-| `set_multisig_config(...)`  | N-of-M payment thresholds |
-| `grant_role(grantee, role)` | RBAC grant                |
-| `configure_governance(...)` | Governance parameters     |
-| `set_spending_limit(...)`   | Per-user spending limits  |
+| Setter                        | Queued action                                  |
+| ----------------------------- | ---------------------------------------------- |
+| `set_fee_config(...)`         | Fee configuration                              |
+| `set_multisig_config(...)`    | N-of-M payment thresholds                      |
+| `grant_role(grantee, role)`   | RBAC grant                                     |
+| `configure_governance(...)`   | Governance parameters                          |
+| `set_spending_limit(...)`     | Per-user spending limits                       |
 | `set_timelock_enabled(false)` | Disable the admin timelock (returns action id) |
 
 `set_timelock_enabled(true)` is the exception: re-enabling the timelock is

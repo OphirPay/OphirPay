@@ -2878,59 +2878,6 @@ paths:
         "413":
           description: Body exceeds the 16 KiB size limit
 
-  # ── Contacts ──────────────────────────────────────────────
-  /api/contacts:
-    get:
-      tags: [Contacts]
-      summary: List address book contacts
-      description: Returns saved contacts for the authenticated user.
-      responses:
-        "200":
-          description: List of contacts
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: array
-                    items:
-                      type: object
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-    post:
-      tags: [Contacts]
-      summary: Create an address book contact
-      description: Create a new contact with name/label, Stellar address, and optional memo.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name: { type: string, description: Contact name }
-                label: { type: string, description: Contact label }
-                address: { type: string, description: Stellar address }
-                publicKey: { type: string, description: Stellar public key }
-                memo: { type: string, description: Optional memo }
-      responses:
-        "201":
-          description: Contact created
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: object
-        "400":
-          $ref: "#/components/responses/ValidationError"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
   # ── CSV Export ────────────────────────────────────────────
   /api/export/csv:
     get:

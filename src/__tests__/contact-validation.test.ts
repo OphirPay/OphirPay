@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 
-import { beforeEach,describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { GET,POST } from "@/app/api/contacts/route";
 import {
   CONTACT_NAME_MAX_LENGTH,
   contactNameSchema,
@@ -10,18 +9,7 @@ import {
   sanitizeContactName,
 } from "@/lib/validation/contact";
 
-vi.mock("@/lib/auth-session", () => ({
-  getAuthContext: vi.fn(),
-}));
-
-vi.mock("@/lib/csrf", () => ({
-  verifyCsrf: vi.fn().mockReturnValue(null),
-}));
-
-import { type AuthContext,getAuthContext } from "@/lib/auth-session";
-
 const VALID_STELLAR = "GDV4VOJNQL7UAPHPOH7BLFOG3CJZ2A65FCHTYWPHZVMQ3OQG5W757FCE";
-const MOCK_AUTH: AuthContext = { userId: "u1", publicKey: VALID_STELLAR };
 
 describe("Contact name sanitization and validation (Issue #1949)", () => {
   describe("sanitizeContactName", () => {
@@ -124,62 +112,6 @@ describe("Contact name sanitization and validation (Issue #1949)", () => {
         address: VALID_STELLAR,
       });
       expect(result.success).toBe(false);
-    });
-  });
-
-  describe("Contacts API Route (POST & GET /api/contacts)", () => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-    });
-
-    it("requires authentication for GET", async () => {
-      vi.mocked(getAuthContext).mockResolvedValueOnce(null);
-      const res = await GET(new Request("http://localhost/api/contacts"));
-      expect(res.status).toBe(401);
-    });
-
-    it("returns contact list for authenticated GET", async () => {
-      vi.mocked(getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
-      const res = await GET(new Request("http://localhost/api/contacts"));
-      expect(res.status).toBe(200);
-      const body = await res.json();
-      expect(body.success).toBe(true);
-      expect(Array.isArray(body.data)).toBe(true);
-    });
-
-    it("creates sanitized contact via POST", async () => {
-      vi.mocked(getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
-      const req = new Request("http://localhost/api/contacts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "<script>alert(1)</script>Bob & Alice",
-          address: VALID_STELLAR,
-        }),
-      });
-
-      const res = await POST(req);
-      expect(res.status).toBe(201);
-      const body = await res.json();
-      expect(body.success).toBe(true);
-      expect(body.data.name).toBe("Bob &amp; Alice");
-    });
-
-    it("rejects contact with name > 64 characters via POST", async () => {
-      vi.mocked(getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
-      const req = new Request("http://localhost/api/contacts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "X".repeat(65),
-          address: VALID_STELLAR,
-        }),
-      });
-
-      const res = await POST(req);
-      expect(res.status).toBe(400);
-      const body = await res.json();
-      expect(body.success).toBe(false);
     });
   });
 });

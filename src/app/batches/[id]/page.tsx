@@ -203,7 +203,7 @@ export default function BatchDetailPage() {
                           {i + 1}
                         </td>
                         <td className="py-3 px-5 font-mono font-medium text-gray-900 dark:text-white">
-                          {formatAmount(item.amount, item.assetCode)}
+                          {formatAmount(Number(item.amount), item.assetCode)}
                         </td>
                         <td className="py-3 px-5">
                           <span

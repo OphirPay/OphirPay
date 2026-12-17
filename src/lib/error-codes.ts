@@ -128,6 +128,11 @@ export const ERROR_CODES = {
   NOT_ACCEPTABLE: "NOT_ACCEPTABLE",
 
   // ═══════════════════════════════════════════════════════════════
+  // 501 — Not Implemented
+  // ═══════════════════════════════════════════════════════════════
+  NOT_IMPLEMENTED: "NOT_IMPLEMENTED",
+
+  // ═══════════════════════════════════════════════════════════════
   // 408 — Request Timeout
   // ═══════════════════════════════════════════════════════════════
   REQUEST_TIMEOUT: "REQUEST_TIMEOUT",
@@ -456,6 +461,9 @@ export const ERROR_STATUS: Record<string, number> = {
 
   // 406
   NOT_ACCEPTABLE: 406,
+
+  // 501
+  NOT_IMPLEMENTED: 501,
 
   // 408
   REQUEST_TIMEOUT: 408,

@@ -28,7 +28,11 @@ import {
   NETWORK_PASSPHRASE,
   submitSignedTx,
 } from "@/lib/stellar";
-import { formatXlmAmount, parseXlmAmount } from "@/lib/stellar-amount";
+import {
+  evaluateSpendableBalance,
+  formatXlmStroops,
+  parseXlmAmount,
+} from "@/lib/stellar-amount";
 import { formatAmount, shortenAddress } from "@/lib/utils";
 import { validateMemo } from "@/lib/validation-helpers";
 import { getWalletConnector } from "@/lib/wallets";
@@ -279,7 +283,7 @@ export default function NewBatchPage() {
   const validate = (): boolean => {
     setValidationError(null);
 
-    let totalStroops = BigInt(0);
+    let totalAmountStroops = BigInt(0);
     for (let i = 0; i < recipients.length; i++) {
       const r = recipients[i];
       if (!r.address) {
@@ -298,22 +302,15 @@ export default function NewBatchPage() {
         );
         return false;
       }
-      const trimmedAmount = r.amount.trim();
-      const amountStroops = parseXlmAmount(trimmedAmount);
-      if (amountStroops === null) {
-        if (/^\d+\.\d{8,}$/.test(trimmedAmount)) {
-          setValidationError(
-            `Recipient #${i + 1}: amount can have at most 7 decimal places.`
-          );
-        } else {
-          setValidationError(
-            `Recipient #${i + 1}: please enter a valid amount greater than 0 (plain decimal with up to 7 decimal places).`
-          );
-        }
-        return false;
-      }
-      if (amountStroops <= BigInt(0)) {
-        setValidationError(`Recipient #${i + 1}: amount must be greater than 0.`);
+      const amountStroops = parseXlmAmount(r.amount);
+      if (
+        !r.amount ||
+        amountStroops === null ||
+        amountStroops <= BigInt(0)
+      ) {
+        setValidationError(
+          `Recipient #${i + 1}: please enter a valid amount greater than 0.`
+        );
         return false;
       }
       const memoError = validateMemo(r.memo);
@@ -321,15 +318,23 @@ export default function NewBatchPage() {
         setValidationError(`Recipient #${i + 1}: ${memoError}.`);
         return false;
       }
-      totalStroops += amountStroops;
+      totalAmountStroops += amountStroops;
     }
 
+    const feeStroops = BigInt(
+      estimateBatchFee(recipients.length, feeRecommendation?.perOpFee ?? 100)
+    );
     const balanceStroops = wallet.balance
-      ? parseXlmAmount(wallet.balance)
-      : null;
-    if (balanceStroops !== null && totalStroops > balanceStroops) {
+      ? (parseXlmAmount(wallet.balance) ?? BigInt(0))
+      : BigInt(0);
+    const balanceCheck = evaluateSpendableBalance(
+      balanceStroops,
+      totalAmountStroops,
+      feeStroops
+    );
+    if (!balanceCheck.sufficient) {
       setValidationError(
-        `Insufficient balance. Total needed: ${formatXlmAmount(totalStroops)} XLM, available: ${formatXlmAmount(balanceStroops)} XLM.`
+        `Insufficient balance. Amount: ${formatXlmStroops(balanceCheck.amountStroops)}, fees: ${formatXlmStroops(balanceCheck.feeStroops)}, minimum reserve: ${formatXlmStroops(balanceCheck.reserveStroops)}. Total needed: ${formatXlmStroops(balanceCheck.requiredStroops)}; available: ${formatXlmStroops(balanceCheck.balanceStroops)} (spendable: ${formatXlmStroops(balanceCheck.spendableStroops)}).`
       );
       return false;
     }

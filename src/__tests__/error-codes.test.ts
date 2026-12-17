@@ -63,6 +63,7 @@ describe("ERROR_CODES", () => {
     expect(ERROR_STATUS[ERROR_CODES.RATE_LIMITED]).toBe(429);
     expect(ERROR_STATUS[ERROR_CODES.INTERNAL_ERROR]).toBe(500);
     expect(ERROR_STATUS[ERROR_CODES.SERVICE_UNAVAILABLE]).toBe(503);
+    expect(ERROR_STATUS[ERROR_CODES.NOT_IMPLEMENTED]).toBe(501);
   });
 
   it("400 client error codes are defined", () => {
@@ -223,7 +224,7 @@ describe("ERROR_CODES", () => {
   });
 
   it("every ERROR_STATUS has a valid HTTP code", () => {
-    const validHttpCodes = [400, 401, 402, 403, 404, 405, 406, 408, 409, 410, 413, 415, 422, 429, 451, 500, 503, 504];
+    const validHttpCodes = [400, 401, 402, 403, 404, 405, 406, 408, 409, 410, 413, 415, 422, 429, 451, 500, 501, 503, 504];
     for (const [, status] of Object.entries(ERROR_STATUS)) {
       expect(validHttpCodes).toContain(status);
     }

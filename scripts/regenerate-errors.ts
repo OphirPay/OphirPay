@@ -9,6 +9,12 @@ const __dirname = path.dirname(__filename);
 const rustPath = path.join(__dirname, "../contracts/ophirpay/src/errors.rs");
 const contractErrorsTsPath = path.join(__dirname, "../src/lib/contract-errors.ts");
 const typesErrorsTsPath = path.join(__dirname, "../src/types/errors.ts");
+const errorsDocPath = path.join(__dirname, "../docs/ERRORS.md");
+
+export const ERRORS_DOC_START_MARKER =
+  "<!-- BEGIN GENERATED CONTRACT ERROR TABLE -->";
+export const ERRORS_DOC_END_MARKER =
+  "<!-- END GENERATED CONTRACT ERROR TABLE -->";
 
 export interface ErrorEntry {
   name: string;
@@ -124,6 +130,49 @@ export function getContractErrorCatalog(): { code: string; message: string }[] {
   return ts;
 }
 
+function escapeMarkdownTableCell(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\r?\n/g, " ")
+    .trim();
+}
+
+/**
+ * Generate the complete contract error table embedded in docs/ERRORS.md.
+ * Kept between marker comments so `--check` can detect drift from errors.rs.
+ */
+export function generateErrorsDocTable(entries: ErrorEntry[]): string {
+  const rows = entries.map(
+    ({ name, code, message }) =>
+      `| ${code} | [\`${name}\`](#err-${code}) | ${escapeMarkdownTableCell(message)} |`,
+  );
+  return [
+    ERRORS_DOC_START_MARKER,
+    "<!-- prettier-ignore -->",
+    "| Code | Name | Cause |",
+    "| ---: | --- | --- |",
+    ...rows,
+    "",
+    ERRORS_DOC_END_MARKER,
+  ].join("\n");
+}
+
+export function replaceErrorsDocTable(content: string, table: string): string {
+  const start = content.indexOf(ERRORS_DOC_START_MARKER);
+  const end = content.indexOf(ERRORS_DOC_END_MARKER);
+  if (start === -1 || end === -1 || end < start) {
+    throw new Error(
+      `docs/ERRORS.md is missing the generated error table markers (${ERRORS_DOC_START_MARKER} ... ${ERRORS_DOC_END_MARKER})`,
+    );
+  }
+  return (
+    content.slice(0, start) +
+    table +
+    content.slice(end + ERRORS_DOC_END_MARKER.length)
+  );
+}
+
 export function generateTypesErrors(entries: ErrorEntry[]): string {
   let ts = `// SPDX-License-Identifier: MIT
 // AUTO-GENERATED FILE. DO NOT EDIT BY HAND.
@@ -182,6 +231,7 @@ export function checkParity(): { ok: boolean; errors: string[] } {
 
   const expectedContractErrors = generateContractErrors(entries);
   const expectedTypesErrors = generateTypesErrors(entries);
+  const expectedErrorsDocTable = generateErrorsDocTable(entries);
 
   if (!fs.existsSync(contractErrorsTsPath)) {
     errors.push(`Missing ${contractErrorsTsPath}`);
@@ -201,6 +251,29 @@ export function checkParity(): { ok: boolean; errors: string[] } {
     }
   }
 
+  if (!fs.existsSync(errorsDocPath)) {
+    errors.push(`Missing ${errorsDocPath}`);
+  } else {
+    const actualErrorsDoc = fs.readFileSync(errorsDocPath, "utf8");
+    const start = actualErrorsDoc.indexOf(ERRORS_DOC_START_MARKER);
+    const end = actualErrorsDoc.indexOf(ERRORS_DOC_END_MARKER);
+    if (start === -1 || end === -1 || end < start) {
+      errors.push(
+        `docs/ERRORS.md is missing the generated error table markers (${ERRORS_DOC_START_MARKER} ... ${ERRORS_DOC_END_MARKER})`,
+      );
+    } else {
+      const actualTable = actualErrorsDoc.slice(
+        start,
+        end + ERRORS_DOC_END_MARKER.length,
+      );
+      if (actualTable.trim() !== expectedErrorsDocTable.trim()) {
+        errors.push(
+          `docs/ERRORS.md generated error table is out of sync with contracts/ophirpay/src/errors.rs`,
+        );
+      }
+    }
+  }
+
   return { ok: errors.length === 0, errors };
 }
 
@@ -214,7 +287,7 @@ if (process.argv[1] === __filename) {
       for (const err of errors) {
         console.error(`- ${err}`);
       }
-      console.error("\nRun `npm run generate-errors` to update TypeScript catalogs.");
+      console.error("\nRun `npm run generate-errors` to update the generated catalogs.");
       process.exit(1);
     }
     console.log("✅ Error catalog is in 100% parity with Rust contract enum.");
@@ -224,11 +297,18 @@ if (process.argv[1] === __filename) {
   const entries = parseRustErrors();
   const contractErrorsContent = generateContractErrors(entries);
   const typesErrorsContent = generateTypesErrors(entries);
+  const errorsDocTable = generateErrorsDocTable(entries);
+  const errorsDocContent = replaceErrorsDocTable(
+    fs.readFileSync(errorsDocPath, "utf8"),
+    errorsDocTable,
+  );
 
   fs.writeFileSync(contractErrorsTsPath, contractErrorsContent);
   fs.writeFileSync(typesErrorsTsPath, typesErrorsContent);
+  fs.writeFileSync(errorsDocPath, errorsDocContent);
 
   console.log(`Successfully regenerated:`);
   console.log(`  - ${contractErrorsTsPath} (${entries.length} variants)`);
   console.log(`  - ${typesErrorsTsPath} (${entries.length} variants)`);
+  console.log(`  - ${errorsDocPath} (${entries.length} variants)`);
 }

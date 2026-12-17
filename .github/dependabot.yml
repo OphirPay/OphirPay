@@ -146,6 +146,10 @@ updates:
           - "patch"
 
   # ── GitHub Actions Ecosystem ──────────────────────────────────
+  # Third-party actions are pinned to commit SHAs with a `# vX.Y.Z` comment
+  # (see CONTRIBUTING.md -> "GitHub Actions pinning policy"). Dependabot still
+  # resolves and updates pinned actions, including the comment, when a new
+  # release is published.
   - package-ecosystem: "github-actions"
     directory: "/"
     target-branch: "integration/staging"

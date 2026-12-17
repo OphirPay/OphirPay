@@ -6,18 +6,20 @@
 //
 // RECOMMENDED: Use stellar CLI v27+ for full deployment:
 //   1. stellar keys generate --fund --network testnet --rpc-url https://soroban-testnet.stellar.org <NAME>
-//   2. stellar contract deploy --wasm contracts/ophirpay/target/.../ophirpay_contract.wasm --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org
-//   3. stellar contract deploy --wasm contracts/emitter/target/.../ophirpay_emitter.wasm --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org
-//   4. stellar contract invoke --id <CONTRACT> --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org -- init --owner <ADDR>
-//   5. stellar contract invoke --id <CONTRACT> --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org -- set_emitter --caller <ADDR> --emitter <EMITTER_ID>
+//   2. stellar contract deploy --wasm contracts/ophirpay/target/.../ophirpay_contract.wasm --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org -- --owner <OWNER_ADDR>
+//   3. stellar contract deploy --wasm contracts/emitter/target/.../ophirpay_emitter.wasm --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org -- --owner <OWNER_ADDR>
+//   4. stellar contract invoke --id <OPHIRPAY_ID> --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org -- set_emitter --caller <OWNER_ADDR> --emitter <EMITTER_ID>
+//   5. stellar contract invoke --id <EMITTER_ID> --source-account <NAME> --network testnet --rpc-url https://soroban-testnet.stellar.org -- set_allowed_source --caller <OWNER_ADDR> --source <OPHIRPAY_ID>
 //
-// This Node.js script handles WASM upload + contract creation only.
-// Contract invocation (init, set_emitter) requires stellar CLI for
-// proper Soroban auth entry assembly (SDK v13 limitation).
+// Both contracts initialize ownership atomically via __constructor(owner)
+// during deployment, so there is no separate init step to front-run.
+// When the deployer key is the owner (the default), the script also links the
+// contracts (set_emitter + set_allowed_source). If OWNER_PUBLIC_KEY names a
+// different account, it prints the stellar CLI commands to sign as that owner.
 //
 // Usage: node scripts/deploy-testnet.mjs
 
-import { createHash, randomBytes } from "crypto";
+import { Keypair, rpc, Contract, Address, Networks, TransactionBuilder, BASE_FEE, Operation, hash, xdr, StrKey } from "@stellar/stellar-sdk";
 import { readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
@@ -98,7 +100,7 @@ async function uploadWasm(server, keypair, wasmPath) {
   return wasmHash;
 }
 
-async function createContract(server, keypair, wasmHash) {
+async function createContract(server, keypair, wasmHash, ownerPublicKey) {
   const salt = randomBytes(32);
   const wasmHashBytes = Buffer.from(wasmHash, "hex");
 
@@ -109,6 +111,7 @@ async function createContract(server, keypair, wasmHash) {
       wasmHash: wasmHashBytes,
       salt,
       address: deployerAddr,
+      constructorArgs: [new Address(ownerPublicKey).toScVal()],
     }))
     .setTimeout(30)
     .build();
@@ -145,6 +148,32 @@ async function createContract(server, keypair, wasmHash) {
   return { contractId, createHash: txHash };
 }
 
+async function invokeContract(server, keypair, contractId, method, args) {
+  const contract = new Contract(contractId);
+  // Every argument in the linking calls is an Address (directly or as the
+  // inner value of Option<Address>); encode explicitly instead of relying on
+  // string inference, which would produce scvString.
+  const scArgs = args.map((a) => new Address(a).toScVal());
+
+  const account = await server.getAccount(keypair.publicKey());
+  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
+    .addOperation(contract.call(method, ...scArgs))
+    .setTimeout(30)
+    .build();
+
+  // prepareTransaction handles Soroban footprint + resource estimation
+  const prepared = await server.prepareTransaction(tx);
+  prepared.sign(keypair);
+
+  const result = await server.sendTransaction(prepared);
+  if (result.status === "ERROR") {
+    throw new Error(`${method}: ${JSON.stringify(result)}`);
+  }
+  info(`${method} hash`, result.hash);
+  await waitForTx(server, result.hash, method);
+  return result.hash;
+}
+
 // ── Main ─────────────────────────────────────────────────────
 
 async function main() {
@@ -167,22 +196,38 @@ async function main() {
   const health = await server.getHealth();
   info("RPC health", health.status || "ok");
 
-  // 4. Deploy Emitter
+  const ownerPublicKey = process.env.OWNER_PUBLIC_KEY || keypair.publicKey();
+  info("Owner", ownerPublicKey);
+
+  // 4. Deploy Emitter (owner set atomically by __constructor)
   log("🚀", "=== Deploying Emitter ===");
   const emitterWasmHash = await uploadWasm(server, keypair, EMITTER_WASM);
-  const emitter = await createContract(server, keypair, emitterWasmHash);
+  const emitter = await createContract(server, keypair, emitterWasmHash, ownerPublicKey);
 
-  // 5. Deploy OphirPay
+  // 5. Deploy OphirPay (owner set atomically by __constructor)
   log("🚀", "=== Deploying OphirPay ===");
   const ophirpayWasmHash = await uploadWasm(server, keypair, OPHIRPAY_WASM);
-  const ophirpay = await createContract(server, keypair, ophirpayWasmHash);
+  const ophirpay = await createContract(server, keypair, ophirpayWasmHash, ownerPublicKey);
 
-  // 6. Init OphirPay (requires Soroban auth — SDK v13 needs stellar CLI for this)
-  log("🔧", "Init requires Soroban auth entries (SDK v13 limitation).");
-  log("→", "Use stellar CLI: stellar contract invoke --id " + ophirpay.contractId + " --source-account <KEY> --network testnet -- init --owner " + keypair.publicKey());
-
-  // 7. Link Emitter
-  log("→", "Link with: stellar contract invoke --id " + ophirpay.contractId + " --source-account <KEY> --network testnet -- set_emitter --caller " + keypair.publicKey() + " --emitter " + emitter.contractId);
+  // 6. Link Emitter and allow-list OphirPay as the sole emitter source
+  log("🔧", "Ownership was initialized atomically by the constructor; no init call is needed.");
+  if (ownerPublicKey === keypair.publicKey()) {
+    log("🔗", "Linking contracts (deployer is owner)...");
+    await invokeContract(server, keypair, ophirpay.contractId, "set_emitter", [
+      ownerPublicKey,
+      emitter.contractId,
+    ]);
+    await invokeContract(server, keypair, emitter.contractId, "set_allowed_source", [
+      ownerPublicKey,
+      ophirpay.contractId,
+    ]);
+    log("✅", "Contracts linked: set_emitter + set_allowed_source");
+  } else {
+    log("🔗", "Owner is not the deployer; link with stellar CLI (owner auth required):");
+    log("→", "stellar contract invoke --id " + ophirpay.contractId + " --source-account <OWNER_KEY_ALIAS> --network testnet -- set_emitter --caller " + ownerPublicKey + " --emitter " + emitter.contractId);
+    log("→", "stellar contract invoke --id " + emitter.contractId + " --source-account <OWNER_KEY_ALIAS> --network testnet -- set_allowed_source --caller " + ownerPublicKey + " --source " + ophirpay.contractId);
+  }
+  log("✓", "Verify owner with: stellar contract invoke --id " + ophirpay.contractId + " --source-account <KEY> --network testnet --send no -- get_owner");
 
   // 10. Summary
   console.log("\n═══════════════════════════════════════════════");
@@ -206,6 +251,7 @@ async function main() {
     `NEXT_PUBLIC_CONTRACT_ID=${ophirpay.contractId}`,
     `NEXT_PUBLIC_EMITTER_CONTRACT_ID=${emitter.contractId}`,
     `# Deployer public: ${keypair.publicKey()}`,
+    `# Contract owner: ${ownerPublicKey}`,
     `# NOTE: The deployer SECRET key was intentionally NOT written to disk.`,
     `# Save it securely (password manager) or export from the stellar CLI`,
     `# (e.g. 'stellar keys export <alias>') before discarding this keypair.`,

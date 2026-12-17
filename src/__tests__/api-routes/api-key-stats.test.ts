@@ -65,28 +65,42 @@ describe("ApiKeyRequestLog Stats and Retention Pruning (Issue #1830)", () => {
 
       vi.spyOn(prisma.apiKey, "findMany").mockResolvedValue(mockKeys as unknown as Awaited<ReturnType<typeof prisma.apiKey.findMany>>);
 
-      let capturedWhere: Record<string, unknown> | undefined;
-      vi.spyOn(prisma.apiKeyRequestLog, "findMany").mockImplementation((async (args?: { where?: Record<string, unknown> }) => {
-        capturedWhere = args?.where;
-        return [
-          { keyId: "key-1", createdAt: new Date() },
-        ];
-      }) as unknown as typeof prisma.apiKeyRequestLog.findMany);
+      let capturedGroupBy: {
+        by?: unknown;
+        where?: Record<string, unknown>;
+        _count?: unknown;
+      } | undefined;
+      vi.spyOn(prisma.apiKeyRequestLog, "findMany").mockResolvedValue([]);
+      const groupBySpy = vi
+        .spyOn(prisma.apiKeyRequestLog, "groupBy")
+        .mockImplementation((async (args?: {
+          by?: unknown;
+          where?: Record<string, unknown>;
+          _count?: unknown;
+        }) => {
+          capturedGroupBy = args;
+          return [{ keyId: "key-1", _count: { _all: 1 } }];
+        }) as unknown as typeof prisma.apiKeyRequestLog.groupBy);
 
       const req = new Request("http://localhost/api/keys/stats?window=7d");
       const res = await getStats(req);
       expect(res.status).toBe(200);
 
-      expect(capturedWhere).toBeDefined();
-      expect(capturedWhere?.key).toEqual({ userId: "user-1" });
-      expect(capturedWhere?.createdAt).toBeDefined();
-      expect((capturedWhere?.createdAt as { gte: Date }).gte).toBeInstanceOf(Date);
+      expect(groupBySpy).toHaveBeenCalledTimes(1);
+      expect(capturedGroupBy?.by).toEqual(["keyId"]);
+      expect(capturedGroupBy?._count).toEqual({ _all: true });
+      expect(capturedGroupBy?.where?.key).toEqual({ userId: "user-1" });
+      expect(capturedGroupBy?.where?.createdAt).toBeDefined();
+      expect((capturedGroupBy?.where?.createdAt as { gte: Date }).gte).toBeInstanceOf(Date);
+      // The per-row log query must never be used for stats.
+      expect(prisma.apiKeyRequestLog.findMany).not.toHaveBeenCalled();
 
       const body = await res.json();
       expect(body.success).toBe(true);
       expect(body.data.window).toBe("7d");
       expect(body.data.keys[0].id).toBe("key-1");
       expect(body.data.keys[0].window).toBe(1);
+      expect(body.data.keys[0].total).toBe(1);
     });
   });
 

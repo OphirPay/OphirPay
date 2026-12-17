@@ -7,6 +7,11 @@ import path from "node:path";
 import process from "node:process";
 
 const root = process.cwd();
+const packageScripts = new Set(
+  Object.keys(
+    JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts ?? {}
+  )
+);
 const ignoredDirectories = new Set([
   ".git",
   ".next",
@@ -357,6 +362,17 @@ for (const sourceFile of markdownFiles) {
         });
       }
     }
+  }
+
+  for (const match of markdown.matchAll(/\bnpm run ([a-zA-Z0-9:_-]+)/g)) {
+    const script = match[1];
+    if (packageScripts.has(script)) continue;
+    const line = lineOffsets.filter((offset) => offset <= match.index).length;
+    failures.push({
+      file: path.relative(root, sourceFile).replace(/\\/g, "/"),
+      line,
+      message: `missing npm script "${script}" (referenced as "npm run ${script}")`,
+    });
   }
 }
 

@@ -233,6 +233,27 @@ ecosystems once a week.
   breaking changes or fails CI, coordinate with the team before merging instead
   of force-landing it.
 
+#### GitHub Actions pinning policy
+
+Every third-party action (`uses:` outside the `actions/*` namespace) is pinned
+to a full 40-character commit SHA with a trailing comment naming the release,
+for example:
+
+```yaml
+uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+```
+
+`actions/*` actions (GitHub-maintained, e.g. `actions/checkout@v4`,
+`actions/github-script@v8`) stay on major tags, and local composite actions
+(`./.github/actions/...`) need no pin. Use a single major version of each
+action across all workflows. Pinning protects secrets such as registry and cloud
+credentials if a mutable tag is moved.
+
+Dependabot's `github-actions` ecosystem still updates SHA-pinned actions: it
+resolves the pinned commit, opens a PR with the new SHA, and refreshes the
+`# vX.Y.Z` comment when a new release is published. No extra Dependabot
+configuration is required.
+
 #### Batch mode: update PRs target `integration/staging`
 
 While `integration/staging` exists, every `updates` entry in

@@ -89,6 +89,29 @@ describe("Markdown link integrity checker (scripts/check-markdown-links.mjs)", (
     }
   });
 
+  it("detects npm run references missing from package.json", () => {
+    const tmpFile = path.join(ROOT, "test-missing-npm-script.md");
+    fs.writeFileSync(
+      tmpFile,
+      `# Scripts\n\nRun \`npm run missing-script-xyz\`.\n`
+    );
+    try {
+      let threw = false;
+      try {
+        execFileSync(process.execPath, [SCRIPT_PATH, tmpFile], {
+          encoding: "utf8",
+        });
+      } catch (err: unknown) {
+        threw = true;
+        const errorOutput = (err as { stdout?: string; stderr?: string }).stderr || (err as { stdout?: string }).stdout || "";
+        expect(errorOutput).toContain('missing npm script "missing-script-xyz"');
+      }
+      expect(threw).toBe(true);
+    } finally {
+      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
+    }
+  });
+
   it("handles --changed gracefully when no files changed", () => {
     const output = execFileSync(
       process.execPath,

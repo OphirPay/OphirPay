@@ -271,12 +271,13 @@ export function AnalyticsDashboard() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
+                  <caption className="sr-only">Payment audit log</caption>
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400">
-                      <th className="py-2 pr-4 font-medium">Payer</th>
-                      <th className="py-2 pr-4 font-medium">Payee</th>
-                      <th className="py-2 pr-4 font-medium text-right">Amount</th>
-                      <th className="py-2 font-medium text-right">Timestamp</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Payer</th>
+                      <th scope="col" className="py-2 pr-4 font-medium">Payee</th>
+                      <th scope="col" className="py-2 pr-4 font-medium text-right">Amount</th>
+                      <th scope="col" className="py-2 font-medium text-right">Timestamp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-800">

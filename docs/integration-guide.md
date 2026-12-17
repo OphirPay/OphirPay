@@ -27,30 +27,35 @@ NEXT_PUBLIC_CONTRACT_ID=...
 NEXT_PUBLIC_EMITTER_CONTRACT_ID=...
 ```
 
-### 3. Initialize Contracts
+### 3. Link Contracts (Ownership Is Set at Deploy Time)
+
+The deploy script and `stellar contract deploy -- --owner <YOUR_PUBLIC_KEY>`
+set ownership atomically during deployment via each contract's `__constructor`;
+there is no separate `init` call.
 
 ```bash
-# Using the Stellar CLI:
-stellar contract invoke \
-  --id $NEXT_PUBLIC_CONTRACT_ID \
-  --source <SECRET_KEY> \
-  --network testnet \
-  -- init --owner <YOUR_PUBLIC_KEY>
-
-# Link Emitter for cross-contract orchestration:
+# Link OphirPay to the Emitter for cross-contract orchestration:
 stellar contract invoke \
   --id $NEXT_PUBLIC_CONTRACT_ID \
   --source <SECRET_KEY> \
   --network testnet \
   -- set_emitter --caller <YOUR_PUBLIC_KEY> --emitter $NEXT_PUBLIC_EMITTER_CONTRACT_ID
+
+# Allow-list OphirPay as the event source on the Emitter (fail-closed until set):
+stellar contract invoke \
+  --id $NEXT_PUBLIC_EMITTER_CONTRACT_ID \
+  --source <SECRET_KEY> \
+  --network testnet \
+  -- set_allowed_source --caller <YOUR_PUBLIC_KEY> --source $NEXT_PUBLIC_CONTRACT_ID
 ```
 
 ## Integration Patterns
 
 ## Retries and idempotency
 
-Every mutation that creates a payment, batch, escrow or stream requires an
-`Idempotency-Key` header. Send a value that is unique per logical operation and
+Every mutation that creates a payment, batch, escrow, stream, scheduled
+payment, recurring payment or payment request requires an `Idempotency-Key`
+header. Send a value that is unique per logical operation and
 **reuse it verbatim when retrying** — that is what makes the retry safe:
 
 ```typescript

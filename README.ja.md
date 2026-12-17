@@ -479,35 +479,37 @@ cd contracts/emitter && cargo build --target wasm32v1-none --release
 <summary><strong>手動デプロイ（4ステップ）</strong></summary>
 
 ```bash
-# 1. エミッターをデプロイ
+# 1. エミッターをデプロイ（コンストラクタがオーナーを原子的に設定）
 stellar contract deploy \
   --wasm contracts/emitter/target/wasm32v1-none/release/ophirpay_emitter.wasm \
   --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
-  --network-passphrase "Test SDF Network ; September 2015"
-
-# 2. エミッターを初期化
-stellar contract invoke --id <EMITTER_ID> --source-account <SECRET_KEY> \
-  --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- init --owner <OWNER_PUBLIC_KEY>
+  -- --owner <OWNER_PUBLIC_KEY>
 
-# 3. メインコントラクトをデプロイ
+# 2. メインコントラクトをデプロイ（コンストラクタがオーナーを原子的に設定）
 stellar contract deploy \
   --wasm contracts/ophirpay/target/wasm32v1-none/release/ophirpay_contract.wasm \
   --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
-  --network-passphrase "Test SDF Network ; September 2015"
+  --network-passphrase "Test SDF Network ; September 2015" \
+  -- --owner <OWNER_PUBLIC_KEY>
 
-# 4. メインコントラクトを初期化し、エミッターを指定
+# 3. コントラクトをリンク（オーナーはコンストラクタで設定済み）
 stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- init --owner <OWNER_PUBLIC_KEY>
+  -- set_emitter --caller <OWNER_PUBLIC_KEY> --emitter <EMITTER_ID>
+stellar contract invoke --id <EMITTER_ID> --source-account <SECRET_KEY> \
+  --rpc-url "https://soroban-testnet.stellar.org:443" \
+  --network-passphrase "Test SDF Network ; September 2015" \
+  -- set_allowed_source --caller <OWNER_PUBLIC_KEY> --source <OPHIRPAY_ID>
+
+# 4. オーナーを確認
 stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- set_emitter --emitter <EMITTER_ID>
+  --send no -- get_owner
 ```
 
 </details>
@@ -519,7 +521,7 @@ stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
 ./scripts/deploy-workflow.sh <SECRET_KEY> <OWNER_PUBLIC_KEY> <EMITTER_CONTRACT_ID>
 ```
 
-WASMのビルド、アップロード、デプロイ、初期化、検証を自動実行します。
+WASMのビルド、アップロード、コンストラクタによるデプロイ、リンク設定、検証を自動実行します。
 
 Stellarメインネットの場合は`NETWORK_MODE=PUBLIC`を設定します（[docs/deployment-mainnet.md](docs/deployment-mainnet.md)参照）：
 

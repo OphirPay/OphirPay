@@ -1,47 +1,43 @@
 // SPDX-License-Identifier: MIT
 
-import { problemFromError,problemUnauthorized } from "@/lib/api-errors";
-import { getAuthContext } from "@/lib/auth-session";
-import { buildPaymentCsv, createCsvResponse, type PaymentRecord } from "@/lib/export-csv";
+import { GET as streamingPaymentsExport } from "@/app/api/payments/export/route";
 import { withMetrics } from "@/lib/metrics-middleware";
-import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
+
+const SUCCESSOR_PATH = "/api/payments/export";
+
+function withDeprecationHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Deprecation", "true");
+  headers.set("Link", `<${SUCCESSOR_PATH}>; rel="successor-version"`);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 /**
  * GET /api/export/csv
  *
- * Export user payment roster to sanitized CSV (issue #1959).
- * Formula injection characters (=, +, -, @) are sanitized with a leading quote.
+ * Deprecated alias for `GET /api/payments/export?format=csv`. Delegates to the
+ * streaming, quota-limited exporter so this legacy path keeps working without
+ * loading every payment into memory or bypassing the per-account export quota.
  */
 export const GET = withMetrics(
   "GET /api/export/csv",
   withRequestLogging(async function GET(request: Request) {
-    const instance = new URL(request.url).pathname;
-    try {
-      const auth = await getAuthContext(request);
-      if (!auth) {
-        return problemUnauthorized(undefined, { instance });
-      }
+    const sourceUrl = new URL(request.url);
+    const targetUrl = new URL(SUCCESSOR_PATH, sourceUrl);
+    targetUrl.search = sourceUrl.search;
+    targetUrl.searchParams.set("format", "csv");
 
-      const payments = await prisma.payment.findMany({
-        where: { userId: auth.userId, deletedAt: null },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      });
-
-      const records: PaymentRecord[] = payments.map((p) => ({
-        id: p.id,
-        amount: p.amount.toString(),
-        currency: p.assetCode,
-        status: p.status,
-        created_at: p.createdAt.toISOString(),
-        memo: p.memo,
-        tx_hash: p.transactionHash,
-      }));
-
-      const csvContent = buildPaymentCsv(records);
-      return createCsvResponse("export.csv", csvContent);
-    } catch (err) {
-      return problemFromError(err, instance);
-    }
+    const delegatedRequest = new Request(targetUrl.toString(), {
+      method: "GET",
+      headers: request.headers,
+      signal: request.signal,
+    });
+    const response = await streamingPaymentsExport(delegatedRequest);
+    return withDeprecationHeaders(response);
   })
 );

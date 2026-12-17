@@ -3048,21 +3048,50 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  # ── CSV Export ────────────────────────────────────────────
+  # ── CSV Export (deprecated alias) ─────────────────────────
   /api/export/csv:
     get:
       tags: [Payments]
-      summary: Export payments to CSV
-      description: Export user payment roster to sanitized CSV (issue #1959).
+      summary: Export payments to CSV (deprecated)
+      deprecated: true
+      description: |
+        **Deprecated** — use `GET /api/payments/export?format=csv` instead.
+
+        Legacy alias for the streaming payment export. Requests are delegated
+        to `/api/payments/export` with `format=csv`, so they share the same
+        cursor-paged streaming behavior, filters and per-account quota. Every
+        response carries `Deprecation: true` and a `Link` header identifying
+        the successor version.
       responses:
         "200":
           description: CSV export file
+          headers:
+            Deprecation:
+              description: Always `true` for this deprecated endpoint.
+              schema: { type: string, example: "true" }
+            Link:
+              description: Successor endpoint for this export.
+              schema:
+                type: string
+                example: '</api/payments/export>; rel="successor-version"'
           content:
             text/csv:
               schema:
                 type: string
+        "400":
+          description: RFC 7807 problem details — an invalid filter was supplied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: RFC 7807 problem details — the per-account export quota is exhausted (`Retry-After` is set).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 
   # ── Settings ──────────────────────────────────────────────
   /api/settings:

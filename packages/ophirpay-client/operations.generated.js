@@ -242,7 +242,7 @@ export const API_OPERATIONS = [
     "name": "getApiExportCsv",
     "method": "GET",
     "path": "/api/export/csv",
-    "summary": "Export payments to CSV",
+    "summary": "Export payments to CSV (deprecated)",
     "tags": [
       "Payments"
     ],

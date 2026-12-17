@@ -26,9 +26,26 @@ export interface AddressBookImportResult {
   rejected: AddressBookImportRejection[];
 }
 
-const STORAGE_KEY = "ophirpay-address-book";
+export const ADDRESS_BOOK_STORAGE_KEY = "ophirpay-address-book";
+const STORAGE_KEY = ADDRESS_BOOK_STORAGE_KEY;
 const LABEL_MAX_LENGTH = 100;
 const CONTACT_MEMO_MAX_LENGTH = 28;
+
+/** Thrown when the address book cannot be persisted to localStorage. */
+export class AddressBookStorageError extends Error {
+  constructor(message = "Unable to save the address book. Storage may be full or blocked.") {
+    super(message);
+    this.name = "AddressBookStorageError";
+  }
+}
+
+function writeAddressBook(book: AddressEntry[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(book));
+  } catch {
+    throw new AddressBookStorageError();
+  }
+}
 
 /**
  * Import contacts from a CSV with `label` and `address` (or `publicKey`)
@@ -114,7 +131,7 @@ export function importAddressBookCsv(csvText: string): AddressBookImportResult {
   }
 
   if (added || updated) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(book));
+    writeAddressBook(book);
   }
   return { added, updated, rejected };
 }
@@ -138,13 +155,13 @@ export function saveAddress(entry: AddressEntry): void {
   } else {
     book.push({ ...entry, lastUsed: Date.now() });
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(book));
+  writeAddressBook(book);
 }
 
 /** Remove an address from the address book. */
 export function removeAddress(publicKey: string): void {
   const book = getAddressBook().filter((a) => a.publicKey !== publicKey);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(book));
+  writeAddressBook(book);
 }
 
 /** Search address book by label or public key. */

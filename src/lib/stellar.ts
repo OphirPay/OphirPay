@@ -21,6 +21,10 @@ import {
 } from "./fee-stats";
 import { getStellarErrorMessage } from "./stellar-error";
 import {
+  executeWithCircuitBreaker,
+  getSorobanServerForUrl,
+} from "./stellar-rpc";
+import {
   getHorizonTimeoutMs,
   getSorobanTimeoutMs,
   getStellarTimeoutMs,
@@ -93,7 +97,16 @@ export function getHorizonServer(): Horizon.Server {
 
 let _sorobanServer: rpc.Server | null = null;
 
-export function getSorobanServer(): rpc.Server {
+/**
+ * Primary Soroban RPC server, pinned to `SOROBAN_RPC_URL`.
+ *
+ * This is the endpoint used for transaction submission. Submission is
+ * intentionally NOT failed over: a signed transaction is bound to a network
+ * passphrase, and failing over to a provider that serves a different network
+ * would silently reject (or worse, misroute) the transaction. Read-only calls
+ * should use `getSorobanServer()` / `executeWithCircuitBreaker()` instead.
+ */
+export function getPrimarySorobanServer(): rpc.Server {
   if (!_sorobanServer) {
     _sorobanServer = new rpc.Server(SOROBAN_RPC_URL, {
       allowHttp: false,
@@ -107,6 +120,39 @@ export function getSorobanServer(): rpc.Server {
     getSorobanTimeoutMs(),
     "Soroban RPC"
   );
+}
+
+/**
+ * Soroban RPC server for read-only calls (simulations, ledger reads, event
+ * polling).
+ *
+ * Resolves the currently healthy endpoint through the failover selector
+ * (`getWorkingRpcServer` in `rpc-failover.ts`) so that a provider outage
+ * transparently moves reads to a secondary endpoint. The circuit breaker
+ * state reported by `/api/health` and `/api/metrics` is the same state this
+ * selector reads, so health output matches what calls actually use.
+ *
+ * For calls that need retry/failover semantics, prefer wrapping the call in
+ * `executeWithCircuitBreaker()` from `stellar-rpc.ts`.
+ */
+export function getSorobanServer(): rpc.Server {
+  return getSorobanServerForUrl(undefined, {
+    allowHttp: false,
+    timeout: getSorobanTimeoutMs(),
+  });
+}
+
+/**
+ * Execute a read-only Soroban RPC call with circuit-breaker protection and
+ * automatic failover to the next healthy endpoint.
+ *
+ * Use this for simulations, ledger reads and event polling. Do NOT use it for
+ * transaction submission — see `getPrimarySorobanServer()`.
+ */
+export async function withSorobanFailover<T>(
+  operation: (server: rpc.Server) => Promise<T>
+): Promise<T> {
+  return executeWithCircuitBreaker(operation);
 }
 
 // ── Transaction Fees (issue #825) ──────────────────────────────
@@ -680,6 +726,26 @@ export async function submitSignedTx(
     NETWORK_PASSPHRASE
   );
   return server.submitTransaction(transaction);
+}
+
+/**
+ * Submit a signed Soroban transaction.
+ *
+ * Submission is deliberately pinned to the primary RPC endpoint
+ * (`getPrimarySorobanServer()`): the transaction is signed for
+ * `NETWORK_PASSPHRASE`, and failing over to a provider on a different network
+ * would produce confusing `tx_bad_auth`/`tx_failed` errors. Read-only calls
+ * (simulation, ledger reads) do fail over — see `withSorobanFailover()`.
+ */
+export async function submitSorobanTransaction(
+  signedXdr: string
+): Promise<rpc.Api.SendTransactionResponse> {
+  const server = getPrimarySorobanServer();
+  const transaction = TransactionBuilder.fromXDR(
+    signedXdr,
+    NETWORK_PASSPHRASE
+  );
+  return server.sendTransaction(transaction);
 }
 
 /** Derive the public key of the account behind a Stellar secret key. */

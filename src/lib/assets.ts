@@ -45,9 +45,12 @@ export const XLM_ASSET: AssetInfo = {
 /** Get the known asset info for a given asset code (defaults to XLM). */
 export function getAssetInfo(code: string): AssetInfo {
   const upper = code.toUpperCase();
-  if (upper === "USDC") return USDC_TESTNET;
+  if (upper === "USDC") {
+    return process.env.NEXT_PUBLIC_STELLAR_NETWORK === "PUBLIC" ? USDC_MAINNET : USDC_TESTNET;
+  }
   if (upper === "XLM") return XLM_ASSET;
-  return { code: upper, type: "credit_alphanum4", displayName: upper, decimals: 7 };
+  const type = upper.length > 4 ? "credit_alphanum12" : "credit_alphanum4";
+  return { code: upper, type, displayName: upper, decimals: 7 };
 }
 
 /** Format a stroop amount based on asset decimals. */

@@ -54,7 +54,7 @@ vi.mock("@/lib/stellar", () => ({
 }));
 
 vi.mock("@/lib/fee-estimator", () => ({
-  estimateBatchFee: () => "0.00001 XLM",
+  estimateBatchFee: (count: number, baseFee = 100) => String(count * baseFee),
   estimateTransactionFee: vi.fn().mockResolvedValue({
     recommendedFee: "100",
     basis: "test",

@@ -303,15 +303,22 @@ export default function NewBatchPage() {
         );
         return false;
       }
-      const amountStroops = parseXlmAmount(r.amount);
-      if (
-        !r.amount ||
-        amountStroops === null ||
-        amountStroops <= BigInt(0)
-      ) {
-        setValidationError(
-          `Recipient #${i + 1}: please enter a valid amount greater than 0.`
-        );
+      const trimmedAmount = r.amount.trim();
+      const amountStroops = parseXlmAmount(trimmedAmount);
+      if (amountStroops === null) {
+        if (/^\d+\.\d{8,}$/.test(trimmedAmount)) {
+          setValidationError(
+            `Recipient #${i + 1}: amount can have at most 7 decimal places.`
+          );
+        } else {
+          setValidationError(
+            `Recipient #${i + 1}: please enter a valid amount greater than 0 (plain decimal with up to 7 decimal places).`
+          );
+        }
+        return false;
+      }
+      if (amountStroops <= BigInt(0)) {
+        setValidationError(`Recipient #${i + 1}: amount must be greater than 0.`);
         return false;
       }
       const memoError = validateMemo(r.memo);
@@ -421,10 +428,10 @@ export default function NewBatchPage() {
 
   // ── Total ────────────────────────────────────────────────
 
-  const totalAmount = recipients.reduce((sum, r) => {
-    const n = parseFloat(r.amount);
-    return sum + (isNaN(n) ? 0 : n);
-  }, 0);
+  const totalAmount = recipients.reduce<bigint>((sum, r) => {
+    const stroops = parseXlmAmount(r.amount);
+    return sum + (stroops ?? BigInt(0));
+  }, BigInt(0));
   const hasInvalidMemo = recipients.some((r) => validateMemo(r.memo) !== null);
 
   // ── Not connected ───────────────────────────────────────

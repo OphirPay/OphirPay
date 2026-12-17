@@ -52,17 +52,84 @@ export const SPONSOR_MIN_STARTING_BALANCE = "1";
 
 // ── Stellar Network Configuration ──────────────────────────────
 
-export const STELLAR_NETWORK: "TESTNET" | "PUBLIC" =
-  (process.env.NEXT_PUBLIC_STELLAR_NETWORK as "TESTNET" | "PUBLIC") ||
-  "TESTNET";
+export type StellarNetwork = "TESTNET" | "PUBLIC";
+
+const DEFAULT_SOROBAN_RPC_URLS: Record<StellarNetwork, string> = {
+  TESTNET: "https://soroban-testnet.stellar.org:443",
+  PUBLIC: "https://soroban.stellar.org:443",
+};
+
+const DEFAULT_HORIZON_URLS: Record<StellarNetwork, string> = {
+  TESTNET: "https://horizon-testnet.stellar.org",
+  PUBLIC: "https://horizon.stellar.org",
+};
+
+/**
+ * Resolve and validate the configured Stellar network.
+ *
+ * An unset value defaults to `TESTNET`; any other value must be exactly
+ * `TESTNET` or `PUBLIC`, otherwise we fail fast with a clear message instead
+ * of silently accepting a typo (e.g. `MAINNET`) and mixing passphrases with
+ * testnet endpoints.
+ */
+export function resolveStellarNetwork(
+  raw: string | undefined = process.env.NEXT_PUBLIC_STELLAR_NETWORK
+): StellarNetwork {
+  if (raw === undefined || raw === "") {
+    return "TESTNET";
+  }
+  if (raw === "TESTNET" || raw === "PUBLIC") {
+    return raw;
+  }
+  throw new Error(
+    `Invalid NEXT_PUBLIC_STELLAR_NETWORK value "${raw}". ` +
+      `Expected "TESTNET" or "PUBLIC".`
+  );
+}
+
+export const STELLAR_NETWORK: StellarNetwork = resolveStellarNetwork();
 
 export const SOROBAN_RPC_URL =
   process.env.NEXT_PUBLIC_STELLAR_RPC_URL ||
-  "https://soroban-testnet.stellar.org:443";
+  DEFAULT_SOROBAN_RPC_URLS[STELLAR_NETWORK];
 
 export const HORIZON_URL =
   process.env.NEXT_PUBLIC_STELLAR_HORIZON_URL ||
-  "https://horizon-testnet.stellar.org";
+  DEFAULT_HORIZON_URLS[STELLAR_NETWORK];
+
+/**
+ * Warn at startup when an explicitly configured endpoint looks like it
+ * belongs to the other network (e.g. a `testnet` URL while running on
+ * `PUBLIC`), which otherwise produces confusing transaction failures.
+ */
+function warnOnNetworkUrlMismatch(): void {
+  const explicitUrls: Array<[string, string | undefined]> = [
+    ["NEXT_PUBLIC_STELLAR_RPC_URL", process.env.NEXT_PUBLIC_STELLAR_RPC_URL],
+    [
+      "NEXT_PUBLIC_STELLAR_HORIZON_URL",
+      process.env.NEXT_PUBLIC_STELLAR_HORIZON_URL,
+    ],
+  ];
+
+  for (const [name, value] of explicitUrls) {
+    if (!value) continue;
+    const lower = value.toLowerCase();
+    const looksTestnet = lower.includes("testnet");
+    if (STELLAR_NETWORK === "PUBLIC" && looksTestnet) {
+      console.warn(
+        `[stellar] ${name} points at a testnet endpoint ("${value}") ` +
+          `while NEXT_PUBLIC_STELLAR_NETWORK is PUBLIC.`
+      );
+    } else if (STELLAR_NETWORK === "TESTNET" && !looksTestnet) {
+      console.warn(
+        `[stellar] ${name} does not look like a testnet endpoint ("${value}") ` +
+          `while NEXT_PUBLIC_STELLAR_NETWORK is TESTNET.`
+      );
+    }
+  }
+}
+
+warnOnNetworkUrlMismatch();
 
 export const NETWORK_PASSPHRASE =
   process.env.STELLAR_NETWORK_PASSPHRASE ||

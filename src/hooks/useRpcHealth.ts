@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePageVisible } from "./usePageVisible";
 
 /**
  * Client-side view of the Soroban RPC health reported by `/api/health`.
@@ -343,8 +344,10 @@ export function useRpcHealth(
     });
   }, []);
 
+  const pageVisible = usePageVisible();
+
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !pageVisible) return;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
@@ -356,13 +359,15 @@ export function useRpcHealth(
       }
     };
 
+    // Runs on mount and again whenever the tab becomes visible, so returning
+    // to a backgrounded tab refreshes immediately.
     void tick();
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [enabled, pollIntervalMs, runProbe]);
+  }, [enabled, pageVisible, pollIntervalMs, runProbe]);
 
   return { ...snapshot, refresh: runProbe };
 }

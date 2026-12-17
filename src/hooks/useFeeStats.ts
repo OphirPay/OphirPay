@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { usePageVisible } from "@/hooks/usePageVisible";
 import {
   type FeeSnapshot,
   type FeeStatsFetcher,
@@ -52,6 +53,7 @@ export function useFeeStats(
   options: UseFeeStatsOptions = {}
 ): UseFeeStatsResult {
   const { refreshMs = FEE_STATS_REFRESH_MS, enabled = true, fetcher } = options;
+  const pageVisible = usePageVisible();
 
   const [snapshot, setSnapshot] = useState<FeeSnapshot | null>(null);
   const [isLoading, setIsLoading] = useState(enabled);
@@ -98,18 +100,34 @@ export function useFeeStats(
     };
   }, []);
 
+  // Track whether we have already loaded while visible, so returning to the
+  // tab triggers exactly one immediate refresh rather than a duplicate fetch.
+  const wasVisibleRef = useRef(false);
+
   useEffect(() => {
     if (!enabled) {
       setIsLoading(false);
+      wasVisibleRef.current = false;
       return;
     }
 
-    void refresh();
+    if (!pageVisible) {
+      // Tab is hidden: skip polling entirely and remember that we need a
+      // refresh when it becomes visible again.
+      wasVisibleRef.current = false;
+      return;
+    }
+
+    // Refresh immediately on mount and whenever the tab returns to view.
+    if (!wasVisibleRef.current) {
+      wasVisibleRef.current = true;
+      void refresh();
+    }
 
     if (refreshMs <= 0) return;
     const timer = window.setInterval(() => void refresh(), refreshMs);
     return () => window.clearInterval(timer);
-  }, [enabled, refresh, refreshMs]);
+  }, [enabled, pageVisible, refresh, refreshMs]);
 
   return { snapshot, isLoading, error, refresh };
 }

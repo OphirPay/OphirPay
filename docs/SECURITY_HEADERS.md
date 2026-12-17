@@ -68,6 +68,15 @@ report-to csp-endpoint
 report-uri /api/csp-report
 ```
 
+The `connect-src` list above is the default for deployments that use the
+public SDF endpoints. When `NEXT_PUBLIC_STELLAR_RPC_URL` or
+`NEXT_PUBLIC_STELLAR_HORIZON_URL` (or any configured fallback URLs) point at a
+custom provider, the origins of those `https:` URLs are appended to
+`connect-src` automatically when the policy is built, so client-side requests
+to private or paid providers are not blocked by CSP. Only `https:` origins are
+added; malformed or non-`https:` values are ignored. Default deployments
+produce the same policy as shown above.
+
 The script policy varies by runtime:
 
 | Runtime                    | `script-src`                                                                     |

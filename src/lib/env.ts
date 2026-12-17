@@ -6,9 +6,19 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   DATABASE_PROVIDER: z.enum(["sqlite", "postgresql"]).default("postgresql"),
   DIRECT_DATABASE_URL: z.string().optional(),
-  NEXT_PUBLIC_STELLAR_NETWORK: z.enum(["TESTNET", "PUBLIC"]).default("TESTNET"),
-  NEXT_PUBLIC_STELLAR_RPC_URL: z.string().url().default("https://soroban-testnet.stellar.org:443"),
-  NEXT_PUBLIC_STELLAR_HORIZON_URL: z.string().url().default("https://horizon-testnet.stellar.org"),
+  NEXT_PUBLIC_STELLAR_NETWORK: z
+    .enum(["TESTNET", "PUBLIC"], {
+      errorMap: () => ({
+        message:
+          'NEXT_PUBLIC_STELLAR_NETWORK must be "TESTNET" or "PUBLIC" (e.g. "MAINNET" is not valid)',
+      }),
+    })
+    .default("TESTNET"),
+  // Optional: when unset, src/lib/stellar.ts picks the network-appropriate
+  // default (mainnet for PUBLIC, testnet for TESTNET) so a mainnet deployment
+  // never silently talks to testnet servers.
+  NEXT_PUBLIC_STELLAR_RPC_URL: z.string().url().optional(),
+  NEXT_PUBLIC_STELLAR_HORIZON_URL: z.string().url().optional(),
   STELLAR_NETWORK_PASSPHRASE: z.string().default("Test SDF Network ; September 2015"),
   NEXT_PUBLIC_CONTRACT_ID: z.string().min(1, "NEXT_PUBLIC_CONTRACT_ID is required — no testnet fallback"),
   NEXT_PUBLIC_EMITTER_CONTRACT_ID: z.string().min(1, "NEXT_PUBLIC_EMITTER_CONTRACT_ID is required — no testnet fallback"),

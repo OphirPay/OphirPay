@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef,useState } from "react";
 
+import { usePageVisible } from "@/hooks/usePageVisible";
 import {
   fetchXlmPrice,
   MAX_XLM_USD_PRICE,
@@ -45,6 +46,8 @@ export function useXlmPrice(options?: UseXlmPriceOptions): UseXlmPriceReturn {
   const lastUpdatedRef = useRef<number | null>(null);
 
   const isMountedRef = useRef(true);
+  const isPageVisible = usePageVisible();
+  const wasVisibleRef = useRef(isPageVisible);
 
   const loadPrice = useCallback(
     async (forceRefresh = false): Promise<PriceResult> => {
@@ -107,11 +110,21 @@ export function useXlmPrice(options?: UseXlmPriceOptions): UseXlmPriceReturn {
 
   useEffect(() => {
     if (!enabled || !pollInterval || pollInterval <= 0) return;
+    if (!isPageVisible) return;
     const interval = setInterval(() => {
       loadPrice(true);
     }, pollInterval);
     return () => clearInterval(interval);
-  }, [enabled, pollInterval, loadPrice]);
+  }, [enabled, pollInterval, loadPrice, isPageVisible]);
+
+  useEffect(() => {
+    const wasVisible = wasVisibleRef.current;
+    wasVisibleRef.current = isPageVisible;
+    if (!enabled || !pollInterval || pollInterval <= 0) return;
+    if (isPageVisible && !wasVisible) {
+      loadPrice(true);
+    }
+  }, [enabled, pollInterval, loadPrice, isPageVisible]);
 
   return {
     price,

@@ -286,14 +286,15 @@ export default function BatchesPage() {
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
+              <caption className="sr-only">Batch payments</caption>
               <thead>
                 <tr className="text-left text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50">
-                  <th className="py-3 px-4 font-medium">Name</th>
-                  <th className="py-3 px-4 font-medium">Payments</th>
-                  <th className="py-3 px-4 font-medium">Progress</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 px-4 font-medium">Created</th>
-                  <th className="py-3 px-4 font-medium">Actions</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Name</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Payments</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Progress</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Status</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Created</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>

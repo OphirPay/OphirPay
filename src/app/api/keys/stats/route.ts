@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { aggregateApiKeyUsage } from "@/lib/api-key-usage";
+import { aggregateApiKeyUsageFromCounts } from "@/lib/api-key-usage";
 import { badRequestError, handleApiError,successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import prisma from "@/lib/prisma";
@@ -25,15 +25,28 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "desc" },
       select: { id: true, name: true, prefix: true, lastUsed: true, createdAt: true, expiresAt: true },
     });
-    const requests = await prisma.apiKeyRequestLog.findMany({
+    // Aggregate in the database instead of loading every log row in the window
+    // into memory. The (keyId, createdAt) index lets Postgres answer this with
+    // a grouped index scan; row counts grow with traffic while grouped counts
+    // grow only with the number of keys.
+    const grouped = await prisma.apiKeyRequestLog.groupBy({
+      by: ["keyId"],
       where: {
         key: { userId: auth.userId },
         createdAt: { gte: since },
       },
-      select: { keyId: true, createdAt: true },
+      _count: { _all: true },
     });
+    const counts = grouped.map((row) => ({
+      keyId: row.keyId,
+      count: row._count._all,
+    }));
 
-    return successResponse({ window, since, keys: aggregateApiKeyUsage(keys, requests, since) });
+    return successResponse({
+      window,
+      since,
+      keys: aggregateApiKeyUsageFromCounts(keys, counts),
+    });
   } catch (err) {
     return handleApiError(err, "GET /api/keys/stats");
   }

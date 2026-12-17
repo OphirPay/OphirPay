@@ -21,6 +21,20 @@ const ALLOWED_SOURCE: Symbol = symbol_short!("ALW_SRC");
 // Event schema version. Bump when the emitted event shape changes.
 const EVENT_SCHEMA_VERSION: u32 = 1;
 
+// ── Storage TTL Policy ─────────────────────────────────────────
+// Soroban storage entries expire if not bumped within their TTL (ledgers).
+// Instance entries hold owner/config/counter state and are bumped on every
+// write; each PaymentEvent lives in its own persistent key and is bumped only
+// when that event is emitted. An event therefore stays readable for up to
+// ~EVENT_TTL_EXTEND_TO ledgers (~3 days at ~5 s per ledger) from its own
+// write, even if newer events continue to be emitted. Once archived, older
+// events must be restored or read from an off-chain indexer before get_event
+// / get_events can return them. See docs/CONTRACT_SSE_REFERENCE.md.
+const EVENT_TTL_THRESHOLD: u32 = 5_000;
+const EVENT_TTL_EXTEND_TO: u32 = 50_000;
+const INSTANCE_TTL_THRESHOLD: u32 = 5_000;
+const INSTANCE_TTL_EXTEND_TO: u32 = 50_000;
+
 // ── Data Types ─────────────────────────────────────────────────
 const TMLOCK_DELAY: u64 = 86400; // 24 hours
 
@@ -86,7 +100,8 @@ pub enum EmitterError {
     CrossContractCallFailed = 14,
     InvalidPageBounds = 15,
     PageLimitExceeded = 16,
-    // Future Expansion Reserved (20-99) ─────────────────
+    UpgradeAlreadyPending = 17,
+    // Future Expansion Reserved (18-99) ─────────────────
 }
 
 // ── Contract ───────────────────────────────────────────────────
@@ -96,7 +111,20 @@ pub struct PaymentEventEmitter;
 
 #[contractimpl]
 impl PaymentEventEmitter {
-    /// Initialize the emitter
+    /// Runs atomically with contract deployment. Sets the initial owner and
+    /// counter before any external call can reach the contract, removing the
+    /// window in which an attacker could front-run `init`.
+    pub fn __constructor(env: Env, owner: Address) {
+        env.storage().instance().set(&EMITTER_OWNER, &owner);
+        env.storage().instance().set(&EVENT_COUNT, &0u64);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+    }
+
+    /// Legacy initializer retained for ABI compatibility. Deployments made
+    /// with the constructor are already initialized, so this returns
+    /// `AlreadyInitialized`.
     pub fn init(env: Env, owner: Address) -> Result<u32, EmitterError> {
         if env.storage().instance().has(&EMITTER_OWNER) {
             return Err(EmitterError::AlreadyInitialized);
@@ -104,7 +132,9 @@ impl PaymentEventEmitter {
         owner.require_auth();
         env.storage().instance().set(&EMITTER_OWNER, &owner);
         env.storage().instance().set(&EVENT_COUNT, &0u64);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(0)
     }
 
@@ -120,14 +150,18 @@ impl PaymentEventEmitter {
     ) -> Result<u64, EmitterError> {
         caller.require_auth();
 
-        if let Some(allowed) = env.storage().instance().get::<_, Address>(&ALLOWED_SOURCE) {
-            let owner: Address = env
-                .storage()
-                .instance()
-                .get(&EMITTER_OWNER)
-                .ok_or(EmitterError::NotInitialized)?;
-            if caller != allowed && caller != owner {
-                return Err(EmitterError::Unauthorized);
+        // Fail closed: before an allow-listed source is configured, only the
+        // owner may emit. Once configured, the owner and that source may emit;
+        // every other address is rejected.
+        let owner: Address = env
+            .storage()
+            .instance()
+            .get(&EMITTER_OWNER)
+            .ok_or(EmitterError::NotInitialized)?;
+        if caller != owner {
+            match env.storage().instance().get::<_, Address>(&ALLOWED_SOURCE) {
+                Some(allowed) if caller == allowed => {}
+                _ => return Err(EmitterError::Unauthorized),
             }
         }
 
@@ -151,10 +185,14 @@ impl PaymentEventEmitter {
         };
 
         env.storage().persistent().set(&count, &event);
-        env.storage().persistent().extend_ttl(&count, 5000, 50000);
+        env.storage()
+            .persistent()
+            .extend_ttl(&count, EVENT_TTL_THRESHOLD, EVENT_TTL_EXTEND_TO);
 
         env.storage().instance().set(&EVENT_COUNT, &count);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
 
         env.events().publish(
             (
@@ -268,7 +306,9 @@ impl PaymentEventEmitter {
         } else {
             env.storage().instance().remove(&ALLOWED_SOURCE);
         }
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(())
     }
 
@@ -292,10 +332,19 @@ impl PaymentEventEmitter {
         if caller != owner {
             return Err(EmitterError::Unauthorized);
         }
+        if env.storage().instance().has(&UPGRADE_HASH) {
+            return Err(EmitterError::UpgradeAlreadyPending);
+        }
         let unlock_at = env.ledger().timestamp().saturating_add(TMLOCK_DELAY);
         env.storage().instance().set(&UPGRADE_HASH, &new_wasm_hash);
         env.storage().instance().set(&UPGRADE_TIMELOCK, &unlock_at);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+        env.events().publish(
+            (Symbol::new(&env, "upgrade"), Symbol::new(&env, "proposed")),
+            (new_wasm_hash.clone(), unlock_at),
+        );
         Ok(())
     }
 
@@ -315,7 +364,9 @@ impl PaymentEventEmitter {
 
         env.storage().instance().remove(&UPGRADE_HASH);
         env.storage().instance().remove(&UPGRADE_TIMELOCK);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
 
         env.deployer().update_current_contract_wasm(new_wasm_hash);
         Ok(())
@@ -334,7 +385,9 @@ impl PaymentEventEmitter {
         }
         env.storage().instance().remove(&UPGRADE_HASH);
         env.storage().instance().remove(&UPGRADE_TIMELOCK);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(())
     }
 
@@ -357,7 +410,9 @@ impl PaymentEventEmitter {
         env.storage()
             .instance()
             .set(&OWNER_PROPOSED_AT, &env.ledger().timestamp());
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(())
     }
 
@@ -384,7 +439,9 @@ impl PaymentEventEmitter {
         env.storage().instance().remove(&PENDING_OWNER);
         env.storage().instance().remove(&OWNER_PROPOSED_AT);
         env.storage().instance().set(&EMITTER_OWNER, &caller);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(())
     }
 
@@ -400,7 +457,9 @@ impl PaymentEventEmitter {
             return Err(EmitterError::Unauthorized);
         }
         env.storage().instance().set(&PAUSED, &true);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(())
     }
 
@@ -416,7 +475,9 @@ impl PaymentEventEmitter {
             return Err(EmitterError::Unauthorized);
         }
         env.storage().instance().set(&PAUSED, &false);
-        env.storage().instance().extend_ttl(5000, 50000);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         Ok(())
     }
 

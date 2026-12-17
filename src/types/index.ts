@@ -94,7 +94,7 @@ export type BatchItemStatus = "pending" | "sent" | "failed";
 
 export interface BatchItem {
   id: string;
-  amount: number;
+  amount: string;
   assetCode: string;
   status: BatchItemStatus;
   memo?: string;

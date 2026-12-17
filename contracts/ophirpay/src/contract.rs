@@ -89,10 +89,22 @@ impl OphirPayContract {
     //  ADMIN
     // ═══════════════════════════════════════════════════════════
 
+    /// Runs atomically with contract deployment. Sets the initial owner and
+    /// version before any external call can reach the contract, eliminating
+    /// the deploy-to-init window in which an attacker could claim ownership.
+    pub fn __constructor(env: Env, owner: Address) {
+        env.storage().instance().set(&OWNER, &owner);
+        env.storage().instance().set(&VERSION, &CONTRACT_VERSION);
+        // Counters default to 0 on first read — no need to pre-initialize.
+        // This saves 4+ storage writes (~2,000 gas) on deployment.
+        env.storage().instance().extend_ttl(BUMP_MIN_TTL, BUMP_MAX_TTL);
+    }
+
     /// Initialize the contract with owner address.
     ///
-    /// Sets the initial super-administrator owner address and the current contract
-    /// version in instance storage. Must be called once upon contract deployment.
+    /// Legacy entrypoint retained for ABI compatibility. Contracts deployed
+    /// with the constructor are already initialized, so this returns
+    /// [`PaymentError::AlreadyInitialized`].
     ///
     /// # Arguments
     ///
@@ -667,6 +679,9 @@ impl OphirPayContract {
     // ═══════════════════════════════════════════════════════════
 
     /// Configure allowable decimal precision for a specific token asset (owner only).
+    ///
+    /// Routed through the 24h admin timelock when enabled; the audit entry is
+    /// recorded when the precision is actually applied.
     pub fn set_token_decimals(
         env: Env,
         caller: Address,
@@ -678,12 +693,34 @@ impl OphirPayContract {
         if decimals > MAX_TOKEN_DECIMALS {
             return Err(PaymentError::InvalidDecimalPrecision);
         }
+        let action = TokenDecimalsAction { asset, decimals };
+        if Self::timelock_is_enabled(&env) {
+            Self::queue_timelock_action(&env, &caller, TimelockAction::TokenDecimals(action))?;
+            return Ok(());
+        }
+        Self::apply_token_decimals(&env, &caller, action)
+    }
+
+    fn apply_token_decimals(
+        env: &Env,
+        caller: &Address,
+        action: TokenDecimalsAction,
+    ) -> Result<(), PaymentError> {
+        if action.decimals > MAX_TOKEN_DECIMALS {
+            return Err(PaymentError::InvalidDecimalPrecision);
+        }
+        let key = (TOKEN_DEC_KEY, action.asset);
+        env.storage().persistent().set(&key, &action.decimals);
         env.storage()
             .persistent()
-            .set(&(TOKEN_DEC_KEY, asset.clone()), &decimals);
-        env.storage()
-            .persistent()
-            .extend_ttl(&(TOKEN_DEC_KEY, asset), BUMP_MIN_TTL, BUMP_MAX_TTL);
+            .extend_ttl(&key, BUMP_MIN_TTL, BUMP_MAX_TTL);
+        record_audit(
+            env,
+            "token_decimals_set",
+            caller,
+            0,
+            "Token decimal precision updated",
+        );
         Ok(())
     }
 
@@ -771,22 +808,43 @@ impl OphirPayContract {
 
     /// Enable or disable the 24h timelock for sensitive admin actions.
     ///
-    /// Enabled by default. Disabling is an explicit, owner-only opt-out that
-    /// restores immediate execution so a deployment can retain the previous
-    /// behaviour during migration.
+    /// Enabled by default. Enabling takes effect immediately and returns
+    /// `None`. Disabling while the timelock is on is queued as a timelocked
+    /// action and returns its action ID; it only takes effect after the 24h
+    /// delay via `execute_timelocked_action`, so a compromised owner key
+    /// cannot bypass the timelock in the same ledger.
     pub fn set_timelock_enabled(
         env: Env,
         caller: Address,
         enabled: bool,
-    ) -> Result<(), PaymentError> {
+    ) -> Result<Option<u64>, PaymentError> {
         caller.require_auth();
         require_owner(&env, &caller)?;
+
+        if !enabled && Self::timelock_is_enabled(&env) {
+            let action_id = Self::queue_timelock_action(
+                &env,
+                &caller,
+                TimelockAction::SetTimelockEnabled(false),
+            )?;
+            return Ok(Some(action_id));
+        }
+
+        Self::apply_timelock_enabled(&env, &caller, enabled)?;
+        Ok(None)
+    }
+
+    fn apply_timelock_enabled(
+        env: &Env,
+        caller: &Address,
+        enabled: bool,
+    ) -> Result<(), PaymentError> {
         env.storage().instance().set(&TIMELOCK_ENABLED, &enabled);
         env.storage().instance().extend_ttl(BUMP_MIN_TTL, BUMP_MAX_TTL);
         record_audit(
-            &env,
+            env,
             "timelock_toggled",
-            &caller,
+            caller,
             0,
             if enabled { "Timelock enabled" } else { "Timelock disabled" },
         );
@@ -810,6 +868,8 @@ impl OphirPayContract {
             TimelockAction::GrantRole(_) => "grant_role",
             TimelockAction::GovernanceConfig(_) => "configure_governance",
             TimelockAction::SpendingLimit(_) => "set_spending_limit",
+            TimelockAction::TokenDecimals(_) => "set_token_decimals",
+            TimelockAction::SetTimelockEnabled(_) => "set_timelock_enabled",
         }
     }
 
@@ -901,6 +961,12 @@ impl OphirPayContract {
             }
             TimelockAction::SpendingLimit(limit) => {
                 Self::apply_spending_limit(env, proposed_by, limit.clone())
+            }
+            TimelockAction::TokenDecimals(action) => {
+                Self::apply_token_decimals(env, proposed_by, action.clone())
+            }
+            TimelockAction::SetTimelockEnabled(enabled) => {
+                Self::apply_timelock_enabled(env, proposed_by, *enabled)
             }
         }
     }
@@ -2310,10 +2376,18 @@ impl OphirPayContract {
     ) -> Result<(), PaymentError> {
         caller.require_auth();
         require_owner(&env, &caller)?;
+        if env.storage().instance().has(&UPGRADE_HASH) {
+            return Err(PaymentError::UpgradeAlreadyPending);
+        }
         let unlock_at = env.ledger().timestamp().saturating_add(TMLOCK_DELAY); // 24 hours
         env.storage().instance().set(&UPGRADE_HASH, &new_wasm_hash);
         env.storage().instance().set(&UPGRADE_TIMELOCK, &unlock_at);
         env.storage().instance().extend_ttl(BUMP_MIN_TTL, BUMP_MAX_TTL);
+
+        env.events().publish(
+            (Symbol::new(&env, "upgrade"), Symbol::new(&env, "proposed")),
+            (new_wasm_hash.clone(), unlock_at),
+        );
 
         record_audit(&env, "upgrade_proposed", &caller, 0, "Upgrade proposed");
 

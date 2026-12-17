@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 107 operations and 23 component schemas from
+// 104 operations and 27 component schemas from
 // the committed OpenAPI document. Regenerate after editing the spec.
 
 // ── Component schemas ─────────────────────────────────────────
@@ -17,6 +17,41 @@ export interface AssetMetadata {
   homeDomain?: string | null;
   source?: "toml" | "cache" | "fallback";
   fetchedAt?: string;
+}
+
+export interface BatchDetailItem {
+  id?: string;
+  amount?: string;
+  assetCode?: string;
+  status?: "pending" | "sent" | "failed";
+  memo?: string;
+  errorMessage?: string;
+}
+
+export interface BatchDetailResponse {
+  success?: true;
+  data?: {
+    id?: string;
+    userId?: string;
+    name?: string;
+    description?: string | null;
+    status?: "CREATED" | "PROCESSING" | "COMPLETED" | "PARTIALLY_COMPLETED" | "FAILED";
+    createdAt?: string;
+    updatedAt?: string;
+    items?: Array<BatchDetailItem>;
+    progress?: BatchProgress;
+  };
+  meta?: {
+    timestamp?: string;
+  };
+}
+
+export interface BatchProgress {
+  total?: number;
+  pending?: number;
+  sent?: number;
+  failed?: number;
+  percentComplete?: number;
 }
 
 export interface BatchResponse {
@@ -199,6 +234,32 @@ export interface PaginatedBatches {
   };
 }
 
+export interface PaginatedPaymentRequests {
+  success: true;
+  data: Array<{
+    id?: string;
+    amount?: number;
+    assetCode?: string;
+    assetIssuer?: string | null;
+    status?: string;
+    description?: string | null;
+    recipientAddress?: string | null;
+    dueDate?: string | null;
+    createdAt?: string;
+    updatedAt?: string;
+  }>;
+  meta: {
+    page?: number;
+    limit?: number;
+    total?: number;
+    totalPages?: number;
+    hasNext?: boolean;
+    hasPrev?: boolean;
+    nextCursor?: string | null;
+    hasMore?: boolean;
+  };
+}
+
 export interface PaginatedPayments {
   success?: true;
   data?: Array<PaymentResponse>;
@@ -295,7 +356,6 @@ export interface ApiRequestBodies {
   getApiBatches: undefined;
   getApiBatchesId: undefined;
   getApiBatchesSummary: undefined;
-  getApiContacts: undefined;
   getApiContracts: undefined;
   getApiCron: undefined;
   getApiCsrf: undefined;
@@ -370,13 +430,6 @@ export interface ApiRequestBodies {
     };
   postApiBatches: CreateBatchRequest;
   postApiBatchesId: undefined;
-  postApiContacts: {
-      name?: string;
-      label?: string;
-      address?: string;
-      publicKey?: string;
-      memo?: string;
-    };
   postApiCron: undefined;
   postApiCspReport: undefined;
   postApiEscrows: {
@@ -484,9 +537,6 @@ export interface ApiRequestBodies {
       scheduledAt: string;
     };
   postApiScheduledRun: undefined;
-  postApiSettings: {
-      rpcUrl?: string;
-    };
   postApiStreams: {
       payee: string;
       amount: number;
@@ -592,18 +642,11 @@ export interface ApiResponseBodies {
     "401": ErrorResponse;
   };
   getApiBatchesId: {
-    "200": unknown;
+    "200": BatchDetailResponse;
     "404": ErrorResponse;
   };
   getApiBatchesSummary: {
     "200": unknown;
-    "401": ErrorResponse;
-  };
-  getApiContacts: {
-    "200": {
-      success?: boolean;
-      data?: Array<Record<string, unknown>>;
-    };
     "401": ErrorResponse;
   };
   getApiContracts: {
@@ -637,7 +680,9 @@ export interface ApiResponseBodies {
   };
   getApiExportCsv: {
     "200": string;
+    "400": ProblemDetails;
     "401": ErrorResponse;
+    "429": ProblemDetails;
   };
   getApiFeeConfig: {
     "200": unknown;
@@ -781,7 +826,9 @@ export interface ApiResponseBodies {
     "200": unknown;
   };
   getApiRequests: {
-    "200": unknown;
+    "200": PaginatedPaymentRequests;
+    "400": ErrorResponse;
+    "401": ErrorResponse;
   };
   getApiRequestsExpire: {
     "200": unknown;
@@ -911,14 +958,6 @@ export interface ApiResponseBodies {
     "401": ErrorResponse;
     "404": ErrorResponse;
   };
-  postApiContacts: {
-    "201": {
-      success?: boolean;
-      data?: Record<string, unknown>;
-    };
-    "400": ErrorResponse;
-    "401": ErrorResponse;
-  };
   postApiCron: {
     "200": unknown;
     "401": ErrorResponse;
@@ -956,6 +995,7 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": ErrorResponse;
   };
   postApiJobsProcessDueRecurring: {
     "200": unknown;
@@ -1038,6 +1078,7 @@ export interface ApiResponseBodies {
   postApiRecurring: {
     "201": unknown;
     "400": ErrorResponse;
+    "409": unknown;
   };
   postApiRefunds: {
     "201": unknown;
@@ -1047,6 +1088,7 @@ export interface ApiResponseBodies {
   postApiRequests: {
     "201": unknown;
     "400": ErrorResponse;
+    "409": unknown;
   };
   postApiRequestsIdPaid: {
     "200": unknown;
@@ -1063,19 +1105,12 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": unknown;
   };
   postApiScheduledRun: {
     "200": unknown;
     "401": ErrorResponse;
     "503": unknown;
-  };
-  postApiSettings: {
-    "200": {
-      success?: boolean;
-      data?: Record<string, unknown>;
-    };
-    "400": ErrorResponse;
-    "401": ErrorResponse;
   };
   postApiStreams: {
     "201": unknown;
@@ -1087,6 +1122,7 @@ export interface ApiResponseBodies {
     "201": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "409": ErrorResponse;
   };
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: {
     "200": unknown;
@@ -1135,7 +1171,6 @@ export interface ApiPathParams {
     id: string;
   };
   getApiBatchesSummary: Record<string, never>;
-  getApiContacts: Record<string, never>;
   getApiContracts: Record<string, never>;
   getApiCron: Record<string, never>;
   getApiCsrf: Record<string, never>;
@@ -1222,7 +1257,6 @@ export interface ApiPathParams {
   postApiBatchesId: {
     id: string;
   };
-  postApiContacts: Record<string, never>;
   postApiCron: Record<string, never>;
   postApiCspReport: Record<string, never>;
   postApiEscrows: Record<string, never>;
@@ -1255,7 +1289,6 @@ export interface ApiPathParams {
   };
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: Record<string, never>;
   postApiWebhooks: Record<string, never>;
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: {
@@ -1327,7 +1360,6 @@ export interface ApiQueryParams {
   getApiBatchesSummary: {
     drillDown?: boolean;
   };
-  getApiContacts: Record<string, never>;
   getApiContracts: Record<string, never>;
   getApiCron: Record<string, never>;
   getApiCsrf: Record<string, never>;
@@ -1390,7 +1422,11 @@ export interface ApiQueryParams {
   getApiRefunds: {
     analytics?: boolean;
   };
-  getApiRequests: Record<string, never>;
+  getApiRequests: {
+    page?: number;
+    limit?: number;
+    cursor?: string;
+  };
   getApiRequestsExpire: Record<string, never>;
   getApiScheduled: {
     page?: number;
@@ -1436,7 +1472,6 @@ export interface ApiQueryParams {
   postApiAuthSession: Record<string, never>;
   postApiBatches: Record<string, never>;
   postApiBatchesId: Record<string, never>;
-  postApiContacts: Record<string, never>;
   postApiCron: Record<string, never>;
   postApiCspReport: Record<string, never>;
   postApiEscrows: Record<string, never>;
@@ -1463,7 +1498,6 @@ export interface ApiQueryParams {
   postApiRequestsIdRemind: Record<string, never>;
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: Record<string, never>;
   postApiWebhooks: Record<string, never>;
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: Record<string, never>;
@@ -1490,7 +1524,6 @@ export interface ApiHeaderParams {
   getApiBatches: Record<string, never>;
   getApiBatchesId: Record<string, never>;
   getApiBatchesSummary: Record<string, never>;
-  getApiContacts: Record<string, never>;
   getApiContracts: Record<string, never>;
   getApiCron: Record<string, never>;
   getApiCsrf: Record<string, never>;
@@ -1550,7 +1583,6 @@ export interface ApiHeaderParams {
     "Idempotency-Key": string;
   };
   postApiBatchesId: Record<string, never>;
-  postApiContacts: Record<string, never>;
   postApiCron: Record<string, never>;
   postApiCspReport: Record<string, never>;
   postApiEscrows: {
@@ -1574,14 +1606,19 @@ export interface ApiHeaderParams {
   postApiPaymentsCancel: Record<string, never>;
   postApiPaymentsRetry: Record<string, never>;
   postApiRbac: Record<string, never>;
-  postApiRecurring: Record<string, never>;
+  postApiRecurring: {
+    "Idempotency-Key": string;
+  };
   postApiRefunds: Record<string, never>;
-  postApiRequests: Record<string, never>;
+  postApiRequests: {
+    "Idempotency-Key": string;
+  };
   postApiRequestsIdPaid: Record<string, never>;
   postApiRequestsIdRemind: Record<string, never>;
-  postApiScheduled: Record<string, never>;
+  postApiScheduled: {
+    "Idempotency-Key": string;
+  };
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: {
     "Idempotency-Key": string;
   };

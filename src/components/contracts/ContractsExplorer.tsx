@@ -75,6 +75,7 @@ function ContractEventLogs({ contractId }: { contractId: string }) {
       <div role="status" className="sr-only">{loading ? "Loading contract event logs" : ""}</div>
       <div className="min-h-44">
       <table className="w-full table-fixed text-left text-sm leading-4" aria-busy={loading}>
+        <caption className="sr-only">Contract event logs</caption>
         <thead><tr><th scope="col">Ledger</th><th scope="col">Type</th><th scope="col">Event ID</th></tr></thead>
         <tbody>
           {loading && Array.from({ length: 5 }, (_, index) => (

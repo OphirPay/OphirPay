@@ -478,7 +478,10 @@ export default function RefundsPage() {
             </label>
             <select
               value={formReasonCode}
-              onChange={(e) => setFormReasonCode(parseInt(e.target.value))}
+              onChange={(e) => {
+                const value = Number.parseInt(e.target.value, 10);
+                if (!Number.isNaN(value)) setFormReasonCode(value);
+              }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-700"
             >
               {REASON_CODES.map((rc) => (

@@ -13,6 +13,7 @@ All notable changes to OphirPay will be documented in this file.
 
 ### Changed
 
+- **Batch detail amounts serialise as strings (#2291)**: `GET /api/batches/{id}` now returns each item's `amount` as an exact decimal string instead of converting the Prisma `Decimal` to a JavaScript number, so large amounts no longer lose precision (breaking response type). The batch detail page parses the string for display, `docs/openapi.yaml` / the generated client describe the response schema, and the endpoint test asserts the string type and exact value.
 - **Payment and audit-log CSV exports stream (#1369)**: `GET /api/payments/export` walks the result set with a Prisma cursor in 250-row pages and flushes each page as its own chunk (`Transfer-Encoding: chunked`), so memory is flat regardless of dataset size and `skip`-based deep pagination is gone. The 10,000-row cap and `X-Export-Truncated` header were removed: the cap only existed because the CSV was materialised as one string, and keeping it would silently withhold rows from exactly the large accounts the change targets. A database failure after the headers are sent now errors the stream, so a partial download fails instead of looking complete.
 
 ## [Unreleased] — 2026-09-25

@@ -17,6 +17,7 @@ export type PaymentEventType =
   | "payment.received"
   | "payment.batch_completed"
   | "payment.created"
+  | "payment.completed"
   | "payment.failed";
 
 export interface PaymentNotification {
@@ -156,6 +157,8 @@ export function normalizePaymentEvent(raw: RawPaymentEventPayload): PaymentNotif
     type = "payment.batch_completed";
   } else if (rawType.includes("failed")) {
     type = "payment.failed";
+  } else if (rawType.includes("completed")) {
+    type = "payment.completed";
   } else {
     type = "payment.created";
   }
@@ -198,6 +201,9 @@ export function normalizePaymentEvent(raw: RawPaymentEventPayload): PaymentNotif
       case "payment.failed":
         title = "Payment Failed";
         break;
+      case "payment.completed":
+        title = "Payment Completed";
+        break;
       case "payment.created":
       default:
         title = "Payment Recorded";
@@ -224,6 +230,9 @@ export function normalizePaymentEvent(raw: RawPaymentEventPayload): PaymentNotif
         break;
       case "payment.failed":
         message = `Payment transaction failed to execute.`;
+        break;
+      case "payment.completed":
+        message = `Payment completed successfully.`;
         break;
       case "payment.created":
       default:

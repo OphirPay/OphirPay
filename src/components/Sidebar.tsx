@@ -215,8 +215,13 @@ export function Sidebar() {
 
   // Keyboard navigation: Ctrl+1..9 for nav items
   const handleKeyDown = (e: KeyboardEvent) => {
-    const num = parseInt(e.key);
-    if ((e.ctrlKey || e.metaKey) && num >= 1 && num <= navItems.length) {
+    const num = Number.parseInt(e.key, 10);
+    if (
+      !Number.isNaN(num) &&
+      (e.ctrlKey || e.metaKey) &&
+      num >= 1 &&
+      num <= navItems.length
+    ) {
       e.preventDefault();
       window.location.href = navItems[num - 1].href;
     }

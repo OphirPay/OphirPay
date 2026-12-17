@@ -15,10 +15,11 @@
  */
 
 import { nativeToScVal } from "@stellar/stellar-sdk";
+
+import { CHAIN_READ_SOURCE, simulateContractCall } from "@/lib/contracts";
+import { logger } from "@/lib/logger";
 import prisma from "@/lib/prisma";
 import { deliverWebhook } from "@/lib/webhook-deliver";
-import { logger } from "@/lib/logger";
-import { simulateContractCall, CHAIN_READ_SOURCE } from "@/lib/contracts";
 
 const READ_SOURCE = CHAIN_READ_SOURCE || "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
@@ -55,7 +56,7 @@ interface QueuedEvent {
  * Returns a list of event descriptions keyed by event type.
  */
 async function pollSorobanAuditLog(
-  lastCheckTimestamp: number,
+  _lastCheckTimestamp: number,
 ): Promise<{ event: string; data: Record<string, unknown> }[]> {
   try {
     // Simulate reading audit log count from the contract
@@ -65,7 +66,7 @@ async function pollSorobanAuditLog(
       READ_SOURCE,
     );
 
-    const totalEntries = countResult.returnValue ? parseInt(String(countResult.returnValue)) : 0;
+    const totalEntries = countResult.returnValue ? parseInt(String(countResult.returnValue), 10) : 0;
     if (totalEntries === 0) return [];
 
     const events: { event: string; data: Record<string, unknown> }[] = [];
@@ -139,7 +140,6 @@ async function relayerLoop(): Promise<void> {
   const lastDelivered: Record<string, number> = {};
   let lastSorobanPoll = Date.now(); // track last Soroban query time
 
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     try {
       const hooks = await prisma.notificationHook.findMany({

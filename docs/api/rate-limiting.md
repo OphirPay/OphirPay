@@ -58,15 +58,17 @@ OphirPay follows standard `X-RateLimit-*` conventions and RFC 6585 `Retry-After`
 
 OphirPay separates endpoints into four distinct tiers with independent rate limit buckets:
 
-| Tier                        | Target Endpoints                                       | Keyed By           | Default Limit     | Environment Variable Override    |
-| --------------------------- | ------------------------------------------------------ | ------------------ | ----------------- | -------------------------------- |
-| **Global Proxy Tier**       | `/api/*` (except health/metrics)                       | Client IP          | 120 req / 60s     | `RATE_LIMIT_RPM`                 |
-| **Wallet Auth (IP)**        | `/api/auth/challenge`, `/api/auth/session`             | Client IP          | 30 req / 60s      | `AUTH_RATE_LIMIT_IP_RPM`         |
-| **Wallet Auth (Account)**   | `/api/auth/challenge`, `/api/auth/session`             | Stellar Public Key | 10 req / 60s      | `AUTH_RATE_LIMIT_WALLET_RPM`     |
-| **Address Lookup (IP)**     | `/api/rbac`, `/api/fee-config/*`, address query routes | Client IP          | 60 req / 60s      | `LOOKUP_RATE_LIMIT_IP_RPM`       |
-| **Address Lookup (Target)** | `/api/rbac`, `/api/fee-config/*`, address query routes | Stellar Address    | 30 req / 60s      | `LOOKUP_RATE_LIMIT_ADDR_RPM`     |
-| **API Key Mutations**       | `POST /api/keys`, `POST /api/keys/rotate`              | User ID            | 5 ops / 1 hour    | `MAX_API_KEY_MUTATIONS_PER_HOUR` |
-| **Active Key Capacity**     | `POST /api/keys`                                       | User ID            | Max 5 active keys | `MAX_ACTIVE_API_KEYS`            |
+| Tier                           | Target Endpoints                                       | Keyed By           | Default Limit     | Environment Variable Override    |
+| ------------------------------ | ------------------------------------------------------ | ------------------ | ----------------- | -------------------------------- |
+| **Global Proxy Tier**          | `/api/*` (except health/metrics)                       | Client IP          | 120 req / 60s     | `RATE_LIMIT_RPM`                 |
+| **Wallet Auth (IP)**           | `/api/auth/challenge`, `/api/auth/session`             | Client IP          | 30 req / 60s      | `AUTH_RATE_LIMIT_IP_RPM`         |
+| **Wallet Auth (Account)**      | `/api/auth/challenge`, `/api/auth/session`             | Stellar Public Key | 10 req / 60s      | `AUTH_RATE_LIMIT_WALLET_RPM`     |
+| **Address Lookup (IP)**        | `/api/rbac`, `/api/fee-config/*`, address query routes | Client IP          | 60 req / 60s      | `LOOKUP_RATE_LIMIT_IP_RPM`       |
+| **Address Lookup (Target)**    | `/api/rbac`, `/api/fee-config/*`, address query routes | Stellar Address    | 30 req / 60s      | `LOOKUP_RATE_LIMIT_ADDR_RPM`     |
+| **API Key Mutations**          | `POST /api/keys`, `POST /api/keys/rotate`              | User ID            | 5 ops / 1 hour    | `MAX_API_KEY_MUTATIONS_PER_HOUR` |
+| **Active Key Capacity**        | `POST /api/keys`                                       | User ID            | Max 5 active keys | `MAX_ACTIVE_API_KEYS`            |
+| **Webhook Capacity**           | `POST /api/webhooks`                                   | User ID            | Max 20 webhooks   | `MAX_WEBHOOKS_PER_USER`          |
+| **Notification Hook Capacity** | `POST /api/hooks`                                      | User ID            | Max 20 hooks      | `MAX_HOOKS_PER_USER`             |
 
 ---
 
@@ -108,6 +110,15 @@ API key generation and rotation endpoints protect database transaction serializa
 
 - **Hourly Mutation Quota**: Limited to 5 operations per user per hour (`consumeApiKeyMutationQuota`). Exceeding this limit returns `HTTP 429` with `error.code: "RATE_LIMITED"`.
 - **Active Key Cap**: Accounts are limited to a maximum of 5 simultaneously active API keys. Attempting to generate a sixth active key returns `HTTP 409 Conflict` (`error.code: "CONFLICT"`), instructing the user to revoke or rotate an existing key.
+
+---
+
+### 5. Webhook & Hook Capacity Tier
+
+Resource-creation endpoints enforce per-account storage caps using Serializable transactions and retry `P2034` serialization failures:
+
+- **Webhook Cap (`MAX_WEBHOOKS_PER_USER = 20`)**: `POST /api/webhooks` returns `HTTP 409 Conflict` (`error.code: "CONFLICT"`) when the account already owns 20 webhooks. Delete an existing webhook to free a slot.
+- **Notification Hook Cap (`MAX_HOOKS_PER_USER = 20`)**: `POST /api/hooks` returns `HTTP 409 Conflict` (`error.code: "CONFLICT"`) when the account already owns 20 hooks. Deactivate or delete an existing hook to free a slot.
 
 ---
 

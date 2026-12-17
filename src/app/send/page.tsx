@@ -230,7 +230,13 @@ function SendPageClient() {
     if (memoParam) setMemo(memoParam);
     const assetParam = searchParams?.get("asset");
     if (assetParam) {
-      setSelectedAsset(getAssetInfo(assetParam));
+      const issuerParam =
+        searchParams?.get("assetIssuer") ?? searchParams?.get("issuer");
+      const resolvedAsset = issuerParam
+        ? getAssetInfoByCodeAndIssuer(assetParam, issuerParam)
+        : getAssetInfo(assetParam);
+      setSelectedAsset(resolvedAsset);
+      setDestAsset(resolvedAsset);
     }
   }, [searchParams]);
 

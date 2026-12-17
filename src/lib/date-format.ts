@@ -6,6 +6,7 @@
  */
 
 const DEFAULT_LOCALE = "en-US";
+const DEFAULT_TIME_ZONE = "UTC";
 
 /** Format a date for display: "Jan 15, 2026" */
 export function formatDateShort(date: Date | string): string {
@@ -33,6 +34,26 @@ export function formatDateTime(date: Date | string): string {
 export function formatIsoDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toISOString().split("T")[0];
+}
+
+/**
+ * Format a due date (a calendar date stored as end-of-day) with an explicit
+ * timezone and locale so it renders identically regardless of the server's
+ * timezone. Produces e.g. "Jan 15, 2026".
+ */
+export function formatDueDate(
+  date: Date | string,
+  options?: { timeZone?: string; locale?: string }
+): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const locale = options?.locale ?? DEFAULT_LOCALE;
+  const timeZone = options?.timeZone ?? DEFAULT_TIME_ZONE;
+  return d.toLocaleDateString(locale, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone,
+  });
 }
 
 /** Get the current Unix timestamp in seconds. */

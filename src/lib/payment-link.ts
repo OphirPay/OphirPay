@@ -13,6 +13,7 @@ export interface PaymentLinkParams {
   amount?: string;
   memo?: string;
   assetCode?: string;
+  assetIssuer?: string;
   message?: string;
 }
 
@@ -27,6 +28,7 @@ export function generatePaymentLink(params: PaymentLinkParams): string {
   if (params.amount) url.searchParams.set("amount", params.amount);
   if (params.memo) url.searchParams.set("memo", params.memo);
   if (params.assetCode) url.searchParams.set("asset", params.assetCode);
+  if (params.assetIssuer) url.searchParams.set("assetIssuer", params.assetIssuer);
 
   return url.toString();
 }
@@ -57,6 +59,9 @@ export function parsePaymentLink(
   if (memo) params.memo = memo;
   const assetCode = parsed.searchParams.get("asset");
   if (assetCode) params.assetCode = assetCode;
+  const assetIssuer =
+    parsed.searchParams.get("assetIssuer") ?? parsed.searchParams.get("issuer");
+  if (assetIssuer) params.assetIssuer = assetIssuer;
 
   return params;
 }

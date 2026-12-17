@@ -6,7 +6,7 @@ import { expireDuePaymentRequests } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { buildSep7PayUri } from "@/lib/stellar-uri";
-import { formatAmount } from "@/lib/utils";
+import { formatAmount, formatDueDate } from "@/lib/utils";
 
 import { PayHandoff } from "./PayHandoff";
 import { RequestPaymentConfirmation } from "./RequestPaymentConfirmation";
@@ -84,6 +84,9 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
       asset: paymentRequest.assetCode,
       requestId: paymentRequest.id,
     });
+    if (paymentRequest.assetIssuer) {
+      sendSearch.set("assetIssuer", paymentRequest.assetIssuer);
+    }
     const statusLabel =
       paymentRequest.status === "PAID"
         ? "This invoice has been paid."
@@ -116,7 +119,7 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
           )}
           {paymentRequest.dueDate && (
             <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-              Due {paymentRequest.dueDate.toLocaleDateString()}
+              Due {formatDueDate(paymentRequest.dueDate)}
             </p>
           )}
           {statusLabel ? (
@@ -148,6 +151,8 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
   if (amount) search.set("amount", amount);
   if (memo) search.set("memo", memo);
   if (asset) search.set("asset", asset);
+  const resolvedIssuer = assetIssuer ?? issuer;
+  if (resolvedIssuer) search.set("assetIssuer", resolvedIssuer);
 
   return <PayHandoff paymentUri={paymentUri} sendHref={`/send?${search.toString()}`} />;
 }

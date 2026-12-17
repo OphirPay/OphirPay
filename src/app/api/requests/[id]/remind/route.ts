@@ -12,6 +12,7 @@ import { sendEmail } from "@/lib/email";
 import { withMetrics } from "@/lib/metrics-middleware";
 import { expireDuePaymentRequests } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
+import { buildReminderEmail } from "@/lib/reminder-email";
 import { withRequestLogging } from "@/lib/request-logging";
 
 const REMINDER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -63,17 +64,15 @@ export const POST = withMetrics(
         return badRequestError("A reminder was already sent within the last 24 hours.");
       }
 
-      const amount = `${paymentRequest.amount.toString()} ${paymentRequest.assetCode}`;
       const baseUrl = (
         process.env.NEXT_PUBLIC_APP_URL || "https://ophirpay.vercel.app"
       ).replace(/\/$/, "");
       const invoiceUrl = `${baseUrl}/pay/${encodeURIComponent(paymentRequest.recipientAddress || "")}?requestId=${encodeURIComponent(paymentRequest.id)}`;
+      const email = buildReminderEmail(paymentRequest, invoiceUrl);
       try {
         await sendEmail({
           to: paymentRequest.recipientEmail,
-          subject: `Reminder: payment of ${amount} is due`,
-          html: `<p>This is a reminder that a payment of <strong>${amount}</strong> is due.</p>${paymentRequest.description ? `<p>${paymentRequest.description.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!)}</p>` : ""}<p><a href="${invoiceUrl}">View and pay this request</a></p>`,
-          text: `This is a reminder that a payment of ${amount} is due.${paymentRequest.description ? ` ${paymentRequest.description}` : ""} View and pay: ${invoiceUrl}`,
+          ...email,
         });
       } catch (error) {
         await prisma.paymentRequest.updateMany({

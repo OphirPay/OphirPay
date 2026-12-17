@@ -30,6 +30,7 @@ import {
 } from "@/lib/stellar";
 import {
   evaluateSpendableBalance,
+  formatXlmAmount,
   formatXlmStroops,
   parseXlmAmount,
 } from "@/lib/stellar-amount";

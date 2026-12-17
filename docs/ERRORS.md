@@ -51,7 +51,7 @@ In the UI these failures are classified into `NETWORK` / `CONTRACT` /
 - **Solution** — the recommended action for the caller (client, operator or
   integrator).
 
-Of the 320 variants, **69 can be returned by the
+Of the 321 variants, **70 can be returned by the
 current contract build**; the rest are reserved for feature families that
 are declared in the enum but have no entry point yet. Those rows are
 marked _Reserved_ so you do not chase a code this deployment cannot
@@ -411,6 +411,7 @@ it add curated recommended actions and mark variants reserved for future builds.
 | 318 | [`DuplicateSigner`](#err-318) | Duplicate signer address in multisig config |
 | 319 | [`EscrowInDispute`](#err-319) | Escrow is in dispute: release is blocked until dispute is resolved |
 | 320 | [`ZeroAmountNotAllowed`](#err-320) | Transfer or payment amount cannot be zero: must be strictly positive |
+| 321 | [`UpgradeAlreadyPending`](#err-321) | An upgrade is already pending: cancel it before proposing another |
 
 <!-- END GENERATED CONTRACT ERROR TABLE -->
 
@@ -928,6 +929,12 @@ it add curated recommended actions and mark variants reserved for future builds.
 |                    Code | Name                               | Cause                                                                | Solution                                                                                                           |
 | ----------------------: | ---------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | <a id="err-320"></a>320 | [`ZeroAmountNotAllowed`](#err-320) | Transfer or payment amount cannot be zero: must be strictly positive | Reject zero amounts client-side before signing, and send a strictly positive amount in the token's smallest units. |
+
+### Pending Upgrade Guard
+
+|                    Code | Name                                | Cause                                                             | Solution                                                                                                      |
+| ----------------------: | ----------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| <a id="err-321"></a>321 | [`UpgradeAlreadyPending`](#err-321) | An upgrade is already pending: cancel it before proposing another | `propose_upgrade` was called while another proposal is pending. Call `cancel_upgrade` first, then re-propose. |
 
 ## Keeping this page accurate
 

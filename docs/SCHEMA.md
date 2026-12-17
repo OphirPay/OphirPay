@@ -329,7 +329,7 @@ The schema defines the following indexes for query performance:
 | Batch            | `userId`, `status`                                                                | Filter by user or status                                                  |
 | Recurrence       | `userId`, `nextRunAt`                                                             | Scheduler query for next execution                                        |
 | ScheduledPayment | `userId`, (`status`, `scheduledAt`)                                               | Fast lookup per user; the composite serves the cron's due-selection query |
-| PaymentRequest   | `userId`                                                                          | Fast lookup per user                                                      |
+| PaymentRequest   | `userId`, (`userId`, `createdAt` DESC)                                            | Fast lookup per user; the composite serves newest-first list queries      |
 | Webhook          | `userId`                                                                          | Fast lookup per user                                                      |
 | Refund           | `userId`, `status`, `paymentId`                                                   | Filter by user, status, or parent payment                                 |
 | NotificationHook | `userId`, `eventType`                                                             | Filter by user or event type                                              |

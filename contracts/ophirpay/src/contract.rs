@@ -869,6 +869,7 @@ impl OphirPayContract {
             TimelockAction::GovernanceConfig(_) => "configure_governance",
             TimelockAction::SpendingLimit(_) => "set_spending_limit",
             TimelockAction::TokenDecimals(_) => "set_token_decimals",
+            TimelockAction::SetTimelockEnabled(_) => "set_timelock_enabled",
         }
     }
 
@@ -963,6 +964,9 @@ impl OphirPayContract {
             }
             TimelockAction::TokenDecimals(action) => {
                 Self::apply_token_decimals(env, proposed_by, action.clone())
+            }
+            TimelockAction::SetTimelockEnabled(enabled) => {
+                Self::apply_timelock_enabled(env, proposed_by, *enabled)
             }
         }
     }

@@ -159,6 +159,16 @@ export const API_OPERATIONS = [
     "requestBody": false
   },
   {
+    "name": "getApiContacts",
+    "method": "GET",
+    "path": "/api/contacts",
+    "summary": "List address book contacts",
+    "tags": [
+      "Contacts"
+    ],
+    "requestBody": false
+  },
+  {
     "name": "getApiContracts",
     "method": "GET",
     "path": "/api/contracts",
@@ -727,6 +737,16 @@ export const API_OPERATIONS = [
       "Batches"
     ],
     "requestBody": false
+  },
+  {
+    "name": "postApiContacts",
+    "method": "POST",
+    "path": "/api/contacts",
+    "summary": "Create an address book contact",
+    "tags": [
+      "Contacts"
+    ],
+    "requestBody": true
   },
   {
     "name": "postApiCron",

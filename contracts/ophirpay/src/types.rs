@@ -317,6 +317,8 @@ pub enum TimelockAction {
     GovernanceConfig(GovernanceConfig),
     SpendingLimit(SpendingLimitAction),
     TokenDecimals(TokenDecimalsAction),
+    /// Disable the admin timelock through the 24h delay.
+    SetTimelockEnabled(bool),
 }
 
 /// A timelocked admin action. Proposed now, executable after `unlocks_at`.

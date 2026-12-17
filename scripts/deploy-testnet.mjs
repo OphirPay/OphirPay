@@ -19,11 +19,11 @@
 //
 // Usage: node scripts/deploy-testnet.mjs
 
-import { Keypair, rpc, Contract, Address, Networks, TransactionBuilder, BASE_FEE, Operation, hash, xdr, StrKey } from "@stellar/stellar-sdk";
 import { readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
+import { Address, BASE_FEE, Contract, hash, Keypair, Networks, Operation, rpc, StrKey,TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { Address, BASE_FEE, Keypair, Networks, Operation, rpc, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

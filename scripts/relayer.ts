@@ -66,7 +66,7 @@ async function pollSorobanAuditLog(
       READ_SOURCE,
     );
 
-    const totalEntries = countResult.returnValue ? parseInt(String(countResult.returnValue)) : 0;
+    const totalEntries = countResult.returnValue ? parseInt(String(countResult.returnValue), 10) : 0;
     if (totalEntries === 0) return [];
 
     const events: { event: string; data: Record<string, unknown> }[] = [];

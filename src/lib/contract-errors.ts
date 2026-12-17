@@ -329,6 +329,7 @@ export const CONTRACT_ERROR_MAP: Record<string, string> = {
   "318": "Duplicate signer address in multisig config",
   "319": "Escrow is in dispute: release is blocked until dispute is resolved",
   "320": "Transfer or payment amount cannot be zero: must be strictly positive",
+  "321": "An upgrade is already pending: cancel it before proposing another",
 };
 
 /**

@@ -5,6 +5,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { MemoByteCounter } from "@/components/batch/MemoByteCounter";
 import { AddressBookMultiSelect } from "@/components/batches/AddressBookMultiSelect";
 import { CsvBatchImport, type CsvRecipientRow } from "@/components/CsvBatchImport";
 import { CopyButton } from "@/components/ui/CopyButton";
@@ -27,6 +28,12 @@ import {
   NETWORK_PASSPHRASE,
   submitSignedTx,
 } from "@/lib/stellar";
+import {
+  evaluateSpendableBalance,
+  formatXlmAmount,
+  formatXlmStroops,
+  parseXlmAmount,
+} from "@/lib/stellar-amount";
 import { formatAmount, shortenAddress } from "@/lib/utils";
 import { validateMemo } from "@/lib/validation-helpers";
 import { getWalletConnector } from "@/lib/wallets";
@@ -277,7 +284,7 @@ export default function NewBatchPage() {
   const validate = (): boolean => {
     setValidationError(null);
 
-    let totalAmount = 0;
+    let totalAmountStroops = BigInt(0);
     for (let i = 0; i < recipients.length; i++) {
       const r = recipients[i];
       if (!r.address) {
@@ -296,11 +303,22 @@ export default function NewBatchPage() {
         );
         return false;
       }
-      const amountNum = parseFloat(r.amount);
-      if (!r.amount || isNaN(amountNum) || amountNum <= 0) {
-        setValidationError(
-          `Recipient #${i + 1}: please enter a valid amount greater than 0.`
-        );
+      const trimmedAmount = r.amount.trim();
+      const amountStroops = parseXlmAmount(trimmedAmount);
+      if (amountStroops === null) {
+        if (/^\d+\.\d{8,}$/.test(trimmedAmount)) {
+          setValidationError(
+            `Recipient #${i + 1}: amount can have at most 7 decimal places.`
+          );
+        } else {
+          setValidationError(
+            `Recipient #${i + 1}: please enter a valid amount greater than 0 (plain decimal with up to 7 decimal places).`
+          );
+        }
+        return false;
+      }
+      if (amountStroops <= BigInt(0)) {
+        setValidationError(`Recipient #${i + 1}: amount must be greater than 0.`);
         return false;
       }
       const memoError = validateMemo(r.memo);
@@ -308,13 +326,23 @@ export default function NewBatchPage() {
         setValidationError(`Recipient #${i + 1}: ${memoError}.`);
         return false;
       }
-      totalAmount += amountNum;
+      totalAmountStroops += amountStroops;
     }
 
-    const balanceNum = wallet.balance ? parseFloat(wallet.balance) : 0;
-    if (totalAmount > balanceNum) {
+    const feeStroops = BigInt(
+      estimateBatchFee(recipients.length, feeRecommendation?.perOpFee ?? 100)
+    );
+    const balanceStroops = wallet.balance
+      ? (parseXlmAmount(wallet.balance) ?? BigInt(0))
+      : BigInt(0);
+    const balanceCheck = evaluateSpendableBalance(
+      balanceStroops,
+      totalAmountStroops,
+      feeStroops
+    );
+    if (!balanceCheck.sufficient) {
       setValidationError(
-        `Insufficient balance. Total needed: ${formatAmount(totalAmount, "XLM")}, available: ${formatAmount(balanceNum, "XLM")}.`
+        `Insufficient balance. Amount: ${formatXlmStroops(balanceCheck.amountStroops)}, fees: ${formatXlmStroops(balanceCheck.feeStroops)}, minimum reserve: ${formatXlmStroops(balanceCheck.reserveStroops)}. Total needed: ${formatXlmStroops(balanceCheck.requiredStroops)}; available: ${formatXlmStroops(balanceCheck.balanceStroops)} (spendable: ${formatXlmStroops(balanceCheck.spendableStroops)}).`
       );
       return false;
     }
@@ -400,10 +428,11 @@ export default function NewBatchPage() {
 
   // ── Total ────────────────────────────────────────────────
 
-  const totalAmount = recipients.reduce((sum, r) => {
-    const n = parseFloat(r.amount);
-    return sum + (isNaN(n) ? 0 : n);
-  }, 0);
+  const totalAmount = recipients.reduce<bigint>((sum, r) => {
+    const stroops = parseXlmAmount(r.amount);
+    return sum + (stroops ?? BigInt(0));
+  }, BigInt(0));
+  const hasInvalidMemo = recipients.some((r) => validateMemo(r.memo) !== null);
 
   // ── Not connected ───────────────────────────────────────
 
@@ -862,8 +891,11 @@ export default function NewBatchPage() {
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
             Total ({recipients.length} recipient{recipients.length !== 1 ? "s" : ""})
           </span>
-          <span className="text-lg font-bold font-mono text-gray-900 dark:text-white">
-            {formatAmount(totalAmount, "XLM")}
+          <span
+            data-testid="batch-total"
+            className="text-lg font-bold font-mono text-gray-900 dark:text-white"
+          >
+            {formatXlmAmount(totalAmount)} XLM
           </span>
         </div>
 
@@ -879,7 +911,7 @@ export default function NewBatchPage() {
         {/* Submit */}
         <button
           onClick={handleSend}
-          disabled={isSubmitting || (mode === "csv" && !csvValid)}
+          disabled={isSubmitting || (mode === "csv" ? !csvValid : hasInvalidMemo)}
           className="w-full py-3 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white font-medium text-sm hover:from-ophir-700 hover:to-stellar disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg shadow-ophir-500/25 active:scale-[0.98] flex items-center justify-center gap-2"
         >
           {isSubmitting ? (
@@ -980,6 +1012,7 @@ function RecipientRow({
   disabled: boolean;
   canRemove: boolean;
 }) {
+  const memoError = validateMemo(recipient.memo);
   return (
     <div className="p-3 sm:p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-3">
       <div className="flex items-center justify-between">
@@ -1013,7 +1046,7 @@ function RecipientRow({
 
         <div className="relative">
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
             value={recipient.amount}
             onChange={(e) =>
@@ -1021,8 +1054,6 @@ function RecipientRow({
             }
             disabled={disabled}
             placeholder="0.00"
-            step="0.0000001"
-            min="0.0000001"
             className="w-full px-3 py-2.5 pr-14 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-ophir-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-medium">
@@ -1030,17 +1061,27 @@ function RecipientRow({
           </span>
         </div>
 
-        <input
-          type="text"
-          value={recipient.memo}
-          onChange={(e) =>
-            onChange(recipient.id, "memo", e.target.value)
-          }
-          disabled={disabled}
-          placeholder="Memo (optional)"
-          maxLength={28}
-          className="w-full px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-ophir-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
-        />
+        <div>
+          <input
+            type="text"
+            value={recipient.memo}
+            onChange={(e) =>
+              onChange(recipient.id, "memo", e.target.value)
+            }
+            disabled={disabled}
+            placeholder="Memo (optional)"
+            aria-invalid={!!memoError}
+            className={`w-full px-3 py-2.5 rounded-lg border bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+              memoError
+                ? "border-red-500 dark:border-red-500 focus:ring-red-500/30 focus:border-transparent"
+                : "border-gray-200 dark:border-gray-700 focus:ring-ophir-500 focus:border-transparent"
+            }`}
+          />
+          <MemoByteCounter
+            value={recipient.memo}
+            testId={`manual-memo-counter-${index + 1}`}
+          />
+        </div>
       </div>
     </div>
   );

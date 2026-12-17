@@ -102,7 +102,7 @@ Single-version lookup (`get_fee_config_at_version(version)`) is still available 
 
 ### 3. Zero-Init Design
 
-Soroban instance storage returns `None` for unset keys. Our counters default to 0 on first `.unwrap_or(0)`, so `init()` doesn't waste gas pre-writing zero values. This saves 4+ instance writes (~2,000 gas) on contract deployment.
+Soroban instance storage returns `None` for unset keys. Our counters default to 0 on first `.unwrap_or(0)`, so `__constructor` (and the legacy `init()`) doesn't waste gas pre-writing zero values. This saves 4+ instance writes (~2,000 gas) on contract deployment.
 
 ### 4. Cross-Contract Pause Tradeoff
 
@@ -436,7 +436,7 @@ summary and as a sticky PR comment:
 | Contract   | Baseline (bytes) | New (bytes) | Δ bytes |    Δ % | Absolute guardrail |
 | ---------- | ---------------: | ----------: | ------: | -----: | -----------------: |
 | `ophirpay` |           172364 |           … |      +N | +x.xx% |       new / 524288 |
-| `emitter`  |            25182 |           … |      +N | +x.xx% |       new / 262144 |
+| `emitter`  |            26671 |           … |      +N | +x.xx% |       new / 262144 |
 
 alongside a fee table diffing `calculate_fee()` outputs against
 `contracts/fee-baseline.json` (produced by

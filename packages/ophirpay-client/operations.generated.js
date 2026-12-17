@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 107 operations extracted from the committed OpenAPI spec.
+// 104 operations extracted from the committed OpenAPI spec.
 
 /** @typedef {{ name: string, method: string, path: string, summary: string, tags: string[], requestBody: boolean }} ApiOperation */
 
@@ -159,16 +159,6 @@ export const API_OPERATIONS = [
     "requestBody": false
   },
   {
-    "name": "getApiContacts",
-    "method": "GET",
-    "path": "/api/contacts",
-    "summary": "List address book contacts",
-    "tags": [
-      "Contacts"
-    ],
-    "requestBody": false
-  },
-  {
     "name": "getApiContracts",
     "method": "GET",
     "path": "/api/contracts",
@@ -242,7 +232,7 @@ export const API_OPERATIONS = [
     "name": "getApiExportCsv",
     "method": "GET",
     "path": "/api/export/csv",
-    "summary": "Export payments to CSV",
+    "summary": "Export payments to CSV (deprecated)",
     "tags": [
       "Payments"
     ],
@@ -739,16 +729,6 @@ export const API_OPERATIONS = [
     "requestBody": false
   },
   {
-    "name": "postApiContacts",
-    "method": "POST",
-    "path": "/api/contacts",
-    "summary": "Create an address book contact",
-    "tags": [
-      "Contacts"
-    ],
-    "requestBody": true
-  },
-  {
     "name": "postApiCron",
     "method": "POST",
     "path": "/api/cron",
@@ -1007,16 +987,6 @@ export const API_OPERATIONS = [
       "Scheduled Payments"
     ],
     "requestBody": false
-  },
-  {
-    "name": "postApiSettings",
-    "method": "POST",
-    "path": "/api/settings",
-    "summary": "Update application and RPC settings",
-    "tags": [
-      "Settings"
-    ],
-    "requestBody": true
   },
   {
     "name": "postApiStreams",

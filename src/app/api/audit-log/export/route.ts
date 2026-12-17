@@ -137,7 +137,7 @@ async function _GET(request: Request) {
       },
     });
   } catch (error) {
-    return handleApiError(error);
+    return handleApiError(error, "GET /api/audit-log/export");
   }
 }
 

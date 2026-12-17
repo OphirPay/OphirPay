@@ -28,7 +28,7 @@
 > 🔐 The **deployer secret key** (`<MAINNET_SECRET_KEY>`) should be held by the
 > on-call operator, never committed, and ideally stored in a secrets manager
 > (the CI secret-scan job enforces this repo-wide). The **owner public key**
-> (`<OWNER_PUBLIC_KEY>`) is embedded in the contracts at init time — record it
+> (`<OWNER_PUBLIC_KEY>`) is set atomically by each contract's constructor at deploy time — record it
 > alongside the contract IDs in [Phase 4](#phase-4--record-addresses-and-hashes).
 
 ---
@@ -40,7 +40,7 @@
 
 ### 0.1 Funding
 
-- [ ] **Deployer account balance > 100 XLM** (covers upload + deploy + init + verification fees):
+- [ ] **Deployer account balance > 100 XLM** (covers upload + deploy + linking + verification fees):
 
   ```bash
   curl -s "https://horizon.stellar.org/accounts/<MAINNET_PUBLIC_KEY>" \
@@ -50,11 +50,11 @@
 
   - **No friendbot on mainnet.** Fund from an exchange or a funded wallet by
     sending XLM to `<MAINNET_PUBLIC_KEY>`.
-  - Recommended minimum: **100 XLM**; budget 10–20 XLM per contract deploy+init
+  - Recommended minimum: **100 XLM**; budget 10–20 XLM per contract deploy+link
     round plus headroom for the timelocked upgrade path.
 
 - [ ] **Owner account funded** (same source) — it will later sign
-      `init`, `set_emitter`, and any `propose_upgrade` transactions.
+      `set_emitter`, `set_allowed_source`, and any `propose_upgrade` transactions.
 
 - [ ] **Fee budget confirmed** — mainnet `--fee` is set explicitly
       (`--fee 10000000` = 10 XLM max) so an unexpected surge cannot stall the
@@ -151,13 +151,14 @@
 ## Phase 2 — Deploy contracts
 
 > **Order matters: deploy the emitter first**, then the main contract (the main
-> contract is initialized with the emitter ID). All commands use the mainnet
+> each contract sets its owner in its constructor; linking is done afterwards
+> with `set_emitter` and `set_allowed_source`). All commands use the mainnet
 > RPC (`https://soroban.stellar.org:443`) and the mainnet passphrase
 > (`Public Global Stellar Network ; September 2015`).
 
 ### 2.1 Deploy emitter
 
-- [ ] **Deploy `PaymentEventEmitter`**:
+- [ ] **Deploy `PaymentEventEmitter`** (constructor sets owner atomically):
 
   ```bash
   stellar contract deploy \
@@ -166,25 +167,14 @@
     --rpc-url "https://soroban.stellar.org:443" \
     --network-passphrase "Public Global Stellar Network ; September 2015" \
     --network public \
-    --fee 10000000
+    --fee 10000000 \
+    -- --owner <OWNER_PUBLIC_KEY>
   # → copy the returned contract ID into the registry as <EMITTER_CONTRACT_ID>
-  ```
-
-- [ ] **Initialize the emitter** (owner-only):
-
-  ```bash
-  stellar contract invoke \
-    --id <EMITTER_CONTRACT_ID> \
-    --source <MAINNET_SECRET_KEY> \
-    --rpc-url "https://soroban.stellar.org:443" \
-    --network-passphrase "Public Global Stellar Network ; September 2015" \
-    --network public \
-    -- init --owner <OWNER_PUBLIC_KEY>
   ```
 
 ### 2.2 Deploy main contract
 
-- [ ] **Deploy `OphirPayContract`**:
+- [ ] **Deploy `OphirPayContract`** (constructor sets owner atomically):
 
   ```bash
   stellar contract deploy \
@@ -193,20 +183,31 @@
     --rpc-url "https://soroban.stellar.org:443" \
     --network-passphrase "Public Global Stellar Network ; September 2015" \
     --network public \
-    --fee 10000000
+    --fee 10000000 \
+    -- --owner <OWNER_PUBLIC_KEY>
   # → copy the returned contract ID into the registry as <CONTRACT_ID>
   ```
 
-- [ ] **Initialize the main contract** (owner + emitter wiring):
+- [ ] **Link the contracts** (owner-only; no `init` call is needed):
 
   ```bash
+  # 1. Register the emitter on OphirPay
   stellar contract invoke \
     --id <CONTRACT_ID> \
     --source <MAINNET_SECRET_KEY> \
     --rpc-url "https://soroban.stellar.org:443" \
     --network-passphrase "Public Global Stellar Network ; September 2015" \
     --network public \
-    -- init --owner <OWNER_PUBLIC_KEY> --emitter <EMITTER_CONTRACT_ID>
+    -- set_emitter --caller <OWNER_PUBLIC_KEY> --emitter <EMITTER_CONTRACT_ID>
+
+  # 2. Allow-list OphirPay as the event source on the emitter
+  stellar contract invoke \
+    --id <EMITTER_CONTRACT_ID> \
+    --source <MAINNET_SECRET_KEY> \
+    --rpc-url "https://soroban.stellar.org:443" \
+    --network-passphrase "Public Global Stellar Network ; September 2015" \
+    --network public \
+    -- set_allowed_source --caller <OWNER_PUBLIC_KEY> --source <CONTRACT_ID>
   ```
 
 - [ ] **Record the deployer's remaining balance** — used later to confirm fee
@@ -247,6 +248,20 @@
     --network public \
     --send no \
     -- get_owner
+  ```
+
+- [ ] Emitter allow-list points at the main contract:
+
+  ```bash
+  stellar contract invoke \
+    --id <EMITTER_CONTRACT_ID> \
+    --source <MAINNET_SECRET_KEY> \
+    --rpc-url "https://soroban.stellar.org:443" \
+    --network-passphrase "Public Global Stellar Network ; September 2015" \
+    --network public \
+    --send no \
+    -- get_allowed_source
+  # Expected: <CONTRACT_ID>
   ```
 
 - [ ] **Payment counter is 0** on a fresh deployment (or matches the prior
@@ -351,8 +366,8 @@
       deploying the previous artifact and pointing the app at the new (old-code)
       contract IDs:
 
-  1. Deploy the previous release WASM (Phase 2 flow) → new `<CONTRACT_ID>`.
-  2. Re-init with the original owner and emitter.
+  1. Deploy the previous release WASM (Phase 2 flow, passing the original owner) → new `<CONTRACT_ID>`.
+  2. Link the new contracts with `set_emitter` and `set_allowed_source`.
   3. Update `.env.production` + helm secrets with the new IDs.
   4. Re-run Phase 3 verification.
   5. Optionally `propose_upgrade` the new contract back to the intended code —
@@ -479,4 +494,4 @@
 
 ## Post-Deployment Verification
 
-Run `scripts/verify-deployment.sh` after deployment to ensure `ALLOWED_SOURCE` matches the deployed orchestrator and ownership is aligned. If left unset, emergency pause will fail.
+Run `scripts/verify-deployment.sh` after deployment to ensure `ALLOWED_SOURCE` matches the deployed orchestrator and ownership is aligned. If left unset, the emitter fails closed (only the owner can emit) and emergency pause coverage is incomplete.

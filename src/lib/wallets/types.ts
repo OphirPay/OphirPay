@@ -53,6 +53,8 @@ export interface MultiWalletState {
   publicKey: string | null;
   network: string | null;
   balance: string | null;
+  /** Horizon `subentry_count`, used to calculate the minimum XLM reserve. */
+  subentryCount?: number | null;
   balanceLoading: boolean;
   activeWalletId: WalletId | null;
 }

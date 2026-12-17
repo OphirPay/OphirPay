@@ -6,9 +6,9 @@
 # Automates the full Soroban contract deployment pipeline:
 # 1. Build WASM from Rust source
 # 2. Install WASM on-chain
-# 3. Deploy contract instance
-# 4. Initialize contract with owner
-# 5. Verify deployment with test call
+# 3. Deploy contract instance (constructor sets the owner atomically)
+# 4. Link emitter / allow-listed source when EMITTER_CONTRACT_ID is provided
+# 5. Verify deployment with get_owner
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -134,37 +134,35 @@ CONTRACT_ID=$($STELLAR_CLI contract deploy \
   --rpc-url "$RPC_URL" \
   --network-passphrase "$NETWORK_PASSPHRASE" \
   $NETWORK_FLAG \
-  --quiet 2>/dev/null)
+  --quiet \
+  -- --owner "$OWNER_KEY" 2>/dev/null)
 
 echo -e "${GREEN}  ✓ Contract ID: ${CONTRACT_ID}${NC}"
 
-# ── Step 4: Initialize contract ───────────────────────────────
+# ── Step 4: Link emitter / allow-listed source ────────────────
+# The constructor already set the owner atomically at deploy time. When an
+# emitter contract is supplied, wire the orchestration in both directions.
 if [ -n "$EMITTER_ID" ]; then
-  echo -e "${YELLOW}[4/5] Initializing contract with emitter...${NC}"
-  INIT_TX=$($STELLAR_CLI contract invoke \
+  echo -e "${YELLOW}[4/5] Linking emitter and allow-listing OphirPay as event source...${NC}"
+  $STELLAR_CLI contract invoke \
     --id "$CONTRACT_ID" \
     --source-account "$SECRET_KEY" \
     --rpc-url "$RPC_URL" \
     --network-passphrase "$NETWORK_PASSPHRASE" \
     $NETWORK_FLAG \
     --quiet \
-    -- init --owner "$OWNER_KEY" --emitter "$EMITTER_ID" 2>/dev/null || echo "")
-else
-  echo -e "${YELLOW}[4/5] Initializing contract...${NC}"
-  INIT_TX=$($STELLAR_CLI contract invoke \
-    --id "$CONTRACT_ID" \
+    -- set_emitter --caller "$OWNER_KEY" --emitter "$EMITTER_ID"
+  $STELLAR_CLI contract invoke \
+    --id "$EMITTER_ID" \
     --source-account "$SECRET_KEY" \
     --rpc-url "$RPC_URL" \
     --network-passphrase "$NETWORK_PASSPHRASE" \
     $NETWORK_FLAG \
     --quiet \
-    -- init --owner "$OWNER_KEY" 2>/dev/null || echo "")
-fi
-
-if [ -n "$INIT_TX" ]; then
-  echo -e "${GREEN}  ✓ Init TX: ${INIT_TX}${NC}"
+    -- set_allowed_source --caller "$OWNER_KEY" --source "$CONTRACT_ID"
+  echo -e "${GREEN}  ✓ Contracts linked${NC}"
 else
-  echo -e "${YELLOW}  ⚠ Contract may already be initialized${NC}"
+  echo -e "${YELLOW}[4/5] No emitter contract supplied — skipping cross-contract linking${NC}"
 fi
 
 # ── Step 5: Verify ───────────────────────────────────────────

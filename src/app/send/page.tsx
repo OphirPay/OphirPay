@@ -25,6 +25,7 @@ import {
   accountExists,
   buildPathPaymentStrictSendTx,
   buildPaymentTx,
+  fetchAssetBalance,
   findStrictSendPath,
   getStellarExplorerUrl,
   isValidStellarAddress,
@@ -36,6 +37,13 @@ import {
   submitSignedTx,
   XLM_STROOPS,
 } from "@/lib/stellar";
+import {
+  calculateSpendableXlmStroops,
+  estimateTransactionFeeStroops,
+  formatXlmAmount,
+  minimumAccountReserveStroops,
+  parseXlmAmount,
+} from "@/lib/stellar-amount";
 import { formatAmount, formatDate, shortenAddress } from "@/lib/utils";
 import { validateMemo } from "@/lib/validation-helpers";
 import { getWalletConnector } from "@/lib/wallets";
@@ -107,6 +115,7 @@ function SendPageClient() {
   const [memo, setMemo] = useState("");
   const [selectedAsset, setSelectedAsset] = useState<AssetInfo>(XLM_ASSET);
   const [destAsset, setDestAsset] = useState<AssetInfo>(XLM_ASSET);
+  const [assetBalance, setAssetBalance] = useState<string | null>(null);
   const [step, setStep] = useState<TxStep>("idle");
   const [result, setResult] = useState<TxResult>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -319,6 +328,86 @@ function SendPageClient() {
     };
   }, [isCrossAsset, amount, selectedAsset, destAsset, destination]);
 
+  // Load the selected issued asset's balance when it is not native XLM.
+  const isNativeXlm = selectedAsset.type === "native";
+  useEffect(() => {
+    if (isNativeXlm || !wallet.publicKey) {
+      setAssetBalance(null);
+      return;
+    }
+    let cancelled = false;
+    setAssetBalance(null);
+    fetchAssetBalance(
+      wallet.publicKey,
+      selectedAsset.code,
+      selectedAsset.issuer ?? "",
+    )
+      .then((balance) => {
+        if (!cancelled) setAssetBalance(balance);
+      })
+      .catch(() => {
+        if (!cancelled) setAssetBalance(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNativeXlm, selectedAsset.code, selectedAsset.issuer, wallet.publicKey]);
+
+  // ── Spendable balance ──────────────────────────────────────
+  // XLM must keep the account's minimum reserve ((2 + subentries) × 0.5 XLM)
+  // plus the network fee, otherwise Horizon rejects with op_underfunded /
+  // op_low_reserve. Other assets only need to cover the amount itself.
+  const txOperations = isCrossAsset ? 1 : sponsorCreate ? 2 : 1;
+  const feePerOperationStroops =
+    feeSelection.fee ?? feeSnapshot?.tiers.recommended ?? 100;
+  const totalFeeStroops = estimateTransactionFeeStroops(
+    feePerOperationStroops,
+    txOperations,
+  );
+  const minReserveStroops = minimumAccountReserveStroops(
+    wallet.subentryCount ?? 0,
+  );
+  const spendableXlmStroops =
+    isNativeXlm && wallet.balance != null
+      ? calculateSpendableXlmStroops({
+          balance: wallet.balance,
+          subentryCount: wallet.subentryCount ?? 0,
+          feePerOperationStroops,
+          operations: txOperations,
+        })
+      : null;
+  const assetBalanceStroops =
+    !isNativeXlm && assetBalance !== null
+      ? parseXlmAmount(assetBalance)
+      : null;
+  const amountStroops = amount ? parseXlmAmount(amount) : null;
+
+  let balanceError: string | null = null;
+  if (amountStroops !== null && amountStroops > BigInt(0)) {
+    if (isNativeXlm && spendableXlmStroops !== null) {
+      if (amountStroops > spendableXlmStroops) {
+        balanceError =
+          `Insufficient balance: your spendable XLM is ${formatXlmAmount(spendableXlmStroops)} XLM. ` +
+          `The account must keep a minimum reserve of ${formatXlmAmount(minReserveStroops)} XLM ` +
+          `and a network fee of ${formatXlmAmount(totalFeeStroops)} XLM.`;
+      }
+    } else if (
+      !isNativeXlm &&
+      assetBalanceStroops !== null &&
+      amountStroops > assetBalanceStroops
+    ) {
+      balanceError = `Insufficient ${selectedAsset.code} balance: you have ${assetBalance} ${selectedAsset.code}.`;
+    }
+  }
+
+  const maxAmount = isNativeXlm
+    ? spendableXlmStroops !== null && spendableXlmStroops > BigInt(0)
+      ? formatXlmAmount(spendableXlmStroops)
+      : null
+    : assetBalanceStroops !== null && assetBalanceStroops > BigInt(0)
+      ? assetBalance
+      : null;
+
   // ── Validation ───────────────────────────────────────────
 
   const validate = (): boolean => {
@@ -339,6 +428,10 @@ function SendPageClient() {
     const amountNum = parseFloat(amount);
     if (!amount || isNaN(amountNum) || amountNum <= 0) {
       setValidationError("Please enter a valid amount greater than 0.");
+      return false;
+    }
+    if (balanceError) {
+      setValidationError(balanceError);
       return false;
     }
     const memoError = validateMemo(memo);
@@ -1156,9 +1249,22 @@ function SendPageClient() {
 
         {/* Amount */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-            Amount to Send
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Amount to Send
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                if (maxAmount !== null) setAmount(maxAmount);
+              }}
+              disabled={isSubmitting || maxAmount === null}
+              data-testid="max-amount-btn"
+              className="text-xs font-medium text-ophir-600 dark:text-ophir-400 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Max
+            </button>
+          </div>
           <div className="relative">
             <input
               type="number"
@@ -1176,7 +1282,28 @@ function SendPageClient() {
               {selectedAsset.code}
             </span>
           </div>
-
+          {balanceError ? (
+            <p
+              data-testid="balance-error"
+              className="mt-1.5 text-xs text-red-600 dark:text-red-400"
+            >
+              {balanceError}
+            </p>
+          ) : isNativeXlm && spendableXlmStroops !== null ? (
+            <p
+              data-testid="spendable-hint"
+              className="mt-1.5 text-xs text-gray-500 dark:text-gray-400"
+            >
+              Spendable: {formatXlmAmount(spendableXlmStroops)} XLM (after reserve and fee)
+            </p>
+          ) : !isNativeXlm && assetBalance !== null ? (
+            <p
+              data-testid="spendable-hint"
+              className="mt-1.5 text-xs text-gray-500 dark:text-gray-400"
+            >
+              Available: {assetBalance} {selectedAsset.code}
+            </p>
+          ) : null}
         </div>
 
         {/* Network fee tiers (#1373) — hidden for flows that do not sign a
@@ -1370,7 +1497,13 @@ function SendPageClient() {
         {/* Submit */}
         <button
           onClick={handleSend}
-          disabled={isSubmitting || (mode === "one-time" && isCrossAsset && (!pathEstimate || Boolean(pathError)))}
+          disabled={
+            isSubmitting ||
+            Boolean(balanceError) ||
+            (mode === "one-time" &&
+              isCrossAsset &&
+              (!pathEstimate || Boolean(pathError)))
+          }
           data-testid="send-btn"
           className="w-full py-3 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white font-medium text-sm hover:from-ophir-700 hover:to-stellar disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg shadow-ophir-500/25 active:scale-[0.98] flex items-center justify-center gap-2"
         >

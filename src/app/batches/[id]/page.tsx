@@ -182,12 +182,13 @@ export default function BatchDetailPage() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
+                <caption className="sr-only">Batch payment items</caption>
                 <thead>
                   <tr className="text-left text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50">
-                    <th className="py-3 px-5 font-medium">#</th>
-                    <th className="py-3 px-5 font-medium">Amount</th>
-                    <th className="py-3 px-5 font-medium">Status</th>
-                    <th className="py-3 px-5 font-medium">Memo</th>
+                    <th scope="col" className="py-3 px-5 font-medium">#</th>
+                    <th scope="col" className="py-3 px-5 font-medium">Amount</th>
+                    <th scope="col" className="py-3 px-5 font-medium">Status</th>
+                    <th scope="col" className="py-3 px-5 font-medium">Memo</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -202,7 +203,7 @@ export default function BatchDetailPage() {
                           {i + 1}
                         </td>
                         <td className="py-3 px-5 font-mono font-medium text-gray-900 dark:text-white">
-                          {formatAmount(item.amount, item.assetCode)}
+                          {formatAmount(Number(item.amount), item.assetCode)}
                         </td>
                         <td className="py-3 px-5">
                           <span

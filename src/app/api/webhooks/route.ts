@@ -13,7 +13,12 @@ import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { MAX_WEBHOOKS_PER_USER } from "@/lib/rate-limit";
 import { withRequestLogging } from "@/lib/request-logging";
+import {
+  runSerializableTransaction,
+  webhookLimitError,
+} from "@/lib/resource-limits";
 import {
   createWebhookSchema,
   isAllowedWebhookProtocol,
@@ -72,15 +77,28 @@ export const POST = withMetrics("POST /api/webhooks", withRequestLogging(async f
 
     const secret = crypto.randomBytes(32).toString("hex");
 
-    const webhook = await prisma.webhook.create({
-      data: {
-        url: parsed.data.url,
-        events: JSON.stringify(parsed.data.events),
-        isActive: parsed.data.isActive,
-        secret,
-        userId: auth.userId, // never trust a client-supplied userId
-      },
-    });
+    const webhook = await runSerializableTransaction(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.webhook.count({
+            where: { userId: auth.userId },
+          });
+          if (existing >= MAX_WEBHOOKS_PER_USER) return null;
+
+          return tx.webhook.create({
+            data: {
+              url: parsed.data.url,
+              events: JSON.stringify(parsed.data.events),
+              isActive: parsed.data.isActive,
+              secret,
+              userId: auth.userId, // never trust a client-supplied userId
+            },
+          });
+        },
+        { isolationLevel: "Serializable" }
+      )
+    );
+    if (!webhook) return webhookLimitError();
 
     logger.info("Webhook created", { id: webhook.id, url: webhook.url });
 

@@ -327,6 +327,7 @@ export enum PaymentError {
   DuplicateSigner = 318,
   EscrowInDispute = 319,
   ZeroAmountNotAllowed = 320,
+  UpgradeAlreadyPending = 321,
 }
 
 export const PAYMENT_ERROR_NAMES: Record<number, string> = {
@@ -650,6 +651,7 @@ export const PAYMENT_ERROR_NAMES: Record<number, string> = {
   318: "DuplicateSigner",
   319: "EscrowInDispute",
   320: "ZeroAmountNotAllowed",
+  321: "UpgradeAlreadyPending",
 };
 
 export const PAYMENT_ERROR_DISCRIMINANTS: Record<string, number> = {
@@ -973,6 +975,7 @@ export const PAYMENT_ERROR_DISCRIMINANTS: Record<string, number> = {
   "DuplicateSigner": 318,
   "EscrowInDispute": 319,
   "ZeroAmountNotAllowed": 320,
+  "UpgradeAlreadyPending": 321,
 };
 
 export const ERROR_MESSAGES: Record<number, string> = {
@@ -1296,4 +1299,5 @@ export const ERROR_MESSAGES: Record<number, string> = {
   318: "Duplicate signer address in multisig config",
   319: "Escrow is in dispute: release is blocked until dispute is resolved",
   320: "Transfer or payment amount cannot be zero: must be strictly positive",
+  321: "An upgrade is already pending: cancel it before proposing another",
 };

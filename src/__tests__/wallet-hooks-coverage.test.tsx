@@ -74,6 +74,7 @@ vi.mock("@/lib/wallets", () => ({
 
 vi.mock("@/lib/stellar", () => ({
   fetchXlmBalance: vi.fn(),
+  fetchXlmAccountDetails: vi.fn(),
 }));
 
 vi.mock("@/lib/client-auth", () => ({
@@ -85,7 +86,7 @@ import {
   establishSession,
   revokeSession,
 } from "@/lib/client-auth";
-import { fetchXlmBalance } from "@/lib/stellar";
+import { fetchXlmAccountDetails, fetchXlmBalance } from "@/lib/stellar";
 import { setActiveWalletId } from "@/lib/wallets";
 
 const multiWalletWrapper = ({ children }: { children: ReactNode }) => (
@@ -113,6 +114,11 @@ beforeEach(() => {
 
   vi.mocked(fetchXlmBalance).mockReset();
   vi.mocked(fetchXlmBalance).mockResolvedValue("10.0000000");
+  vi.mocked(fetchXlmAccountDetails).mockReset();
+  vi.mocked(fetchXlmAccountDetails).mockResolvedValue({
+    balance: "10.0000000",
+    subentryCount: 0,
+  });
   vi.mocked(establishSession).mockReset();
   vi.mocked(establishSession).mockResolvedValue(true);
   vi.mocked(revokeSession).mockReset();
@@ -285,7 +291,7 @@ describe("useMultiWallet", () => {
       await result.current.fetchBalance();
     });
 
-    expect(fetchXlmBalance).not.toHaveBeenCalled();
+    expect(fetchXlmAccountDetails).not.toHaveBeenCalled();
   });
 });
 

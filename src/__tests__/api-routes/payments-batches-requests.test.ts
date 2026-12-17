@@ -406,6 +406,7 @@ describe("API Routes: Payments, Batches & Requests", () => {
     });
 
     it("returns batch details with per-item status when found", async () => {
+      const largeAmount = "123456789012345678901234567890.1234567";
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       vi.mocked(prisma.batch.findFirst).mockResolvedValueOnce({
         id: "batch_123",
@@ -418,7 +419,7 @@ describe("API Routes: Payments, Batches & Requests", () => {
         payments: [
           {
             id: "pay_1",
-            amount: 100,
+            amount: { toString: () => largeAmount },
             assetCode: "XLM",
             memo: "aug-1",
             status: "COMPLETED",
@@ -426,7 +427,7 @@ describe("API Routes: Payments, Batches & Requests", () => {
           },
           {
             id: "pay_2",
-            amount: 200,
+            amount: { toString: () => "200" },
             assetCode: "XLM",
             memo: null,
             status: "FAILED",
@@ -442,6 +443,9 @@ describe("API Routes: Payments, Batches & Requests", () => {
       const data = await res.json();
       expect(data.data.id).toBe("batch_123");
       expect(data.data.items).toHaveLength(2);
+      expect(typeof data.data.items[0].amount).toBe("string");
+      expect(data.data.items[0].amount).toBe(largeAmount);
+      expect(data.data.items[1].amount).toBe("200");
       expect(data.data.items[0].status).toBe("sent");
       expect(data.data.items[1].status).toBe("failed");
       expect(data.data.items[1].errorMessage).toBe("insufficient funds");
@@ -460,6 +464,98 @@ describe("API Routes: Payments, Batches & Requests", () => {
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.data).toHaveLength(1);
+    });
+
+    it("GET paginates with limit and cursor, returning every request exactly once", async () => {
+      const rows = [
+        {
+          id: "req_3",
+          amount: 30,
+          assetCode: "XLM",
+          status: "PENDING",
+          createdAt: new Date("2026-03-03T00:00:00.000Z"),
+          updatedAt: new Date("2026-03-03T00:00:00.000Z"),
+        },
+        {
+          id: "req_2",
+          amount: 20,
+          assetCode: "XLM",
+          status: "PENDING",
+          createdAt: new Date("2026-03-02T00:00:00.000Z"),
+          updatedAt: new Date("2026-03-02T00:00:00.000Z"),
+        },
+        {
+          id: "req_1",
+          amount: 10,
+          assetCode: "XLM",
+          status: "PENDING",
+          createdAt: new Date("2026-03-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-03-01T00:00:00.000Z"),
+        },
+      ];
+      vi.mocked(authSession.getAuthContext).mockResolvedValue(MOCK_AUTH);
+
+      // First page: expiry sweep, then the page query.
+      vi.mocked(prisma.paymentRequest.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.paymentRequest.findMany).mockResolvedValueOnce(rows as never);
+
+      const firstRes = await getRequests(
+        new Request("http://localhost/api/requests?limit=2")
+      );
+      expect(firstRes.status).toBe(200);
+      const firstBody = await firstRes.json();
+      expect(firstBody.data.map((r: { id: string }) => r.id)).toEqual([
+        "req_3",
+        "req_2",
+      ]);
+      expect(firstBody.meta.limit).toBe(2);
+      expect(firstBody.meta.hasMore).toBe(true);
+      expect(typeof firstBody.meta.nextCursor).toBe("string");
+      expect(prisma.paymentRequest.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          take: 3,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        })
+      );
+
+      // Next (and last) page: the cursor filters to rows strictly after req_2.
+      vi.mocked(prisma.paymentRequest.findMany).mockResolvedValueOnce([] as never);
+      vi.mocked(prisma.paymentRequest.findMany).mockResolvedValueOnce([rows[2]] as never);
+
+      const nextRes = await getRequests(
+        new Request(
+          `http://localhost/api/requests?limit=2&cursor=${encodeURIComponent(firstBody.meta.nextCursor)}`
+        )
+      );
+      expect(nextRes.status).toBe(200);
+      const nextBody = await nextRes.json();
+      expect(nextBody.data.map((r: { id: string }) => r.id)).toEqual(["req_1"]);
+      expect(nextBody.meta.hasMore).toBe(false);
+      expect(nextBody.meta.nextCursor).toBeNull();
+
+      const secondPageArgs = vi.mocked(prisma.paymentRequest.findMany).mock.calls[3]?.[0] as {
+        where?: { AND?: unknown[] };
+      };
+      expect(secondPageArgs?.where?.AND).toBeDefined();
+
+      const seen = [
+        ...firstBody.data.map((r: { id: string }) => r.id),
+        ...nextBody.data.map((r: { id: string }) => r.id),
+      ];
+      expect(seen).toHaveLength(3);
+      expect(new Set(seen).size).toBe(3);
+    });
+
+    it("GET rejects malformed cursors before querying", async () => {
+      vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      const res = await getRequests(
+        new Request("http://localhost/api/requests?cursor=not-a-cursor")
+      );
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error.code).toBe("INVALID_CURSOR");
+      expect(prisma.paymentRequest.findMany).not.toHaveBeenCalled();
     });
 
     it("POST returns 400 when validation fails", async () => {

@@ -1,42 +1,25 @@
 // SPDX-License-Identifier: MIT
 
-import { beforeEach,describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { GET, POST } from "@/app/api/settings/route";
-import { generateCsrfToken } from "@/lib/csrf";
 import {
   isValidRpcEndpoint,
   rpcEndpointSchema,
   updateSettingsSchema,
 } from "@/lib/validation/settings";
 
-vi.mock("@/lib/auth-session", () => ({
-  getAuthContext: vi.fn(),
-}));
-
-import { getAuthContext } from "@/lib/auth-session";
-
-const authMock = vi.mocked(getAuthContext);
-
-function makePostRequest(body: unknown, token?: string): Request {
-  const csrfToken = token ?? generateCsrfToken();
+function makePostRequest(body: unknown): Request {
   return new Request("http://localhost/api/settings", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-csrf-token": csrfToken,
-      cookie: `__Host-csrf=${csrfToken}`,
     },
     body: JSON.stringify(body),
   });
 }
 
 describe("Custom RPC Endpoint Validation (#1957)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    authMock.mockResolvedValue({ userId: "user-123" } as never);
-  });
-
   describe("isValidRpcEndpoint", () => {
     it("accepts valid https and wss RPC URLs in production mode", () => {
       expect(
@@ -119,33 +102,28 @@ describe("Custom RPC Endpoint Validation (#1957)", () => {
       expect(typeof json.data.rpcUrl).toBe("string");
     });
 
-    it("POST /api/settings returns 401 when unauthenticated", async () => {
-      authMock.mockResolvedValueOnce(null);
-      const req = makePostRequest({ customRpcUrl: "https://soroban-rpc.org" });
-      const res = await POST(req);
-      expect(res.status).toBe(401);
-    });
-
-    it("POST /api/settings rejects invalid scheme with 400 Bad Request", async () => {
-      const req = makePostRequest({ customRpcUrl: "http://insecure-endpoint.com" });
-      const res = await POST(req);
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.success).toBe(false);
-      expect(json.error.message).toContain("scheme");
-    });
-
-    it("POST /api/settings accepts valid HTTPS custom RPC URL", async () => {
+    it("POST /api/settings returns 501 Not Implemented without requiring CSRF or auth", async () => {
       const req = makePostRequest({
         customRpcUrl: "https://soroban.mycustomnode.com:443",
         network: "TESTNET",
       });
       const res = await POST(req);
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(501);
       const json = await res.json();
-      expect(json.success).toBe(true);
-      expect(json.data.updated).toBe(true);
-      expect(json.data.settings.customRpcUrl).toBe("https://soroban.mycustomnode.com:443");
+      expect(json.success).toBe(false);
+      expect(json.error.code).toBe("NOT_IMPLEMENTED");
+      expect(json.data).toBeUndefined();
+    });
+
+    it("POST /api/settings never echoes or applies the submitted settings", async () => {
+      const req = makePostRequest({
+        rpcUrl: "https://soroban.mycustomnode.com:443",
+        theme: "dark",
+      });
+      const res = await POST(req);
+      const serialized = JSON.stringify(await res.json());
+      expect(serialized).not.toContain("soroban.mycustomnode.com");
+      expect(serialized).not.toContain("updated");
     });
   });
 });

@@ -17,6 +17,7 @@
 // instead of silently dropping a payout.
 
 import { readFileSync } from "node:fs";
+
 import { OphirPayClient, OphirPayError, verifyWebhookSignature } from "../packages/ophirpay-client/index.js";
 
 function parseArgs(argv) {

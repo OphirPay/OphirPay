@@ -51,7 +51,6 @@ Complete list of every endpoint declared in [`docs/openapi.yaml`](openapi.yaml).
 | `/api/auth/challenge`                                  | GET                      |
 | `/api/auth/session`                                    | GET, POST, DELETE        |
 | `/api/csrf`                                            | GET                      |
-| `/api/contacts`                                        | GET, POST                |
 | `/api/export/csv` (deprecated)                         | GET                      |
 | `/api/payments`                                        | GET, POST                |
 | `/api/payments/{id}`                                   | GET, PATCH, DELETE       |

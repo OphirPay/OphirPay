@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 106 operations extracted from the committed OpenAPI spec.
+// 104 operations extracted from the committed OpenAPI spec.
 
 /** @typedef {{ name: string, method: string, path: string, summary: string, tags: string[], requestBody: boolean }} ApiOperation */
 
@@ -155,16 +155,6 @@ export const API_OPERATIONS = [
     "summary": "Batch status summary for the authenticated user",
     "tags": [
       "Batches"
-    ],
-    "requestBody": false
-  },
-  {
-    "name": "getApiContacts",
-    "method": "GET",
-    "path": "/api/contacts",
-    "summary": "List address book contacts",
-    "tags": [
-      "Contacts"
     ],
     "requestBody": false
   },
@@ -737,16 +727,6 @@ export const API_OPERATIONS = [
       "Batches"
     ],
     "requestBody": false
-  },
-  {
-    "name": "postApiContacts",
-    "method": "POST",
-    "path": "/api/contacts",
-    "summary": "Create an address book contact",
-    "tags": [
-      "Contacts"
-    ],
-    "requestBody": true
   },
   {
     "name": "postApiCron",

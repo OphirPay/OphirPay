@@ -10,12 +10,15 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { QrCode } from "@/components/ui/QrCode";
 import { WalletSelector } from "@/components/WalletSelector";
 import { useWallet } from "@/hooks/useMultiWallet";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { PAGE_TITLES } from "@/lib/page-titles";
 import { getAccountExplorerUrl } from "@/lib/stellar";
 import { buildReceivePayload } from "@/lib/stellar-uri";
 import { shortenAddress } from "@/lib/utils";
 import { getWalletConnector, type WalletId } from "@/lib/wallets";
 
 export default function ReceivePage() {
+  usePageTitle(PAGE_TITLES.RECEIVE);
   const { wallet, connect, isConnecting, error, availableWallets } = useWallet();
   const [showSelector, setShowSelector] = useState(false);
   const [connectingWallet, setConnectingWallet] = useState<WalletId | null>(null);

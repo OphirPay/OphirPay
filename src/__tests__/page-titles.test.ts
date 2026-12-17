@@ -30,6 +30,10 @@ const EXPECTED_ROUTE_TITLES: Record<string, string> = {
   "/policy-versions": PAGE_TITLES.POLICY_VERSIONS,
   "/multisig": PAGE_TITLES.MULTISIG,
   "/governance": PAGE_TITLES.GOVERNANCE,
+  "/address-book": PAGE_TITLES.ADDRESS_BOOK,
+  "/keys": PAGE_TITLES.API_KEYS,
+  "/receive": PAGE_TITLES.RECEIVE,
+  "/pause-controls": PAGE_TITLES.PAUSE_CONTROLS,
 };
 
 describe("PAGE_TITLES", () => {

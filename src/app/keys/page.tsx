@@ -9,10 +9,12 @@ import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useToast } from "@/components/ui/Toast";
 import { type ApiError,useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import {
   API_SCOPES,
   type ApiScope,
 } from "@/lib/api-scopes";
+import { PAGE_TITLES } from "@/lib/page-titles";
 
 interface ApiKeyRecord {
   id: string;
@@ -60,6 +62,7 @@ function formatDate(value: string | null) {
 }
 
 export default function ApiKeysPage() {
+  usePageTitle(PAGE_TITLES.API_KEYS);
   const toast = useToast();
   const [keys, setKeys] = useState<ApiKeyRecord[]>([]);
   const [loading, setLoading] = useState(true);

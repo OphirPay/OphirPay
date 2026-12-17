@@ -27,13 +27,13 @@
  * surfaced in the admin view and overlapping runs can be prevented.
  */
 
+import { SyncRunStatus, SyncTrigger } from "@prisma/client";
+
 import { WEBHOOK_EVENTS } from "@/app/api/webhooks/event-types";
 import { logger } from "@/lib/logger";
 import prisma from "@/lib/prisma";
 import { getHorizonServer } from "@/lib/stellar";
 import { dispatchWebhookEventAsync } from "@/lib/webhook-dispatcher";
-
-export type SyncTrigger = "cron" | "admin";
 
 /**
  * Aggregate summary of a single sync run, as persisted to `PaymentSyncRun`.
@@ -41,7 +41,7 @@ export type SyncTrigger = "cron" | "admin";
 export interface PaymentSyncRunSummary {
   id: string;
   trigger: SyncTrigger;
-  status: "running" | "success" | "error";
+  status: SyncRunStatus;
   scanned: number;
   confirmed: number;
   failed: number;
@@ -110,12 +110,12 @@ async function lookupOnChainOutcome(txHash: string): Promise<OnChainOutcome> {
  * @returns The persisted run summary (already written by the time it resolves).
  */
 export async function runPaymentStatusSync(
-  trigger: SyncTrigger = "cron"
+  trigger: SyncTrigger = SyncTrigger.cron
 ): Promise<PaymentSyncRunSummary> {
   const run = await prisma.paymentSyncRun.create({
     data: {
       trigger,
-      status: "running",
+      status: SyncRunStatus.running,
       scanned: 0,
       confirmed: 0,
       failed: 0,
@@ -207,7 +207,7 @@ export async function runPaymentStatusSync(
     const summary: PaymentSyncRunSummary = {
       id: run.id,
       trigger,
-      status: "success",
+      status: SyncRunStatus.success,
       scanned: pending.length,
       ...counters,
       errorMessage: null,
@@ -245,7 +245,7 @@ export async function runPaymentStatusSync(
     await prisma.paymentSyncRun
       .update({
         where: { id: run.id },
-        data: { status: "error", errorMessage: message, completedAt },
+        data: { status: SyncRunStatus.error, errorMessage: message, completedAt },
       })
       .catch(() => {});
 
@@ -254,7 +254,7 @@ export async function runPaymentStatusSync(
     return {
       id: run.id,
       trigger,
-      status: "error",
+      status: SyncRunStatus.error,
       scanned,
       confirmed: counters.confirmed,
       failed: counters.failed,

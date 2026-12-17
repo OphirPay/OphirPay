@@ -14,7 +14,13 @@ import * as path from "node:path";
 
 import { describe, expect,it } from "vitest";
 
-import { checkParity,parseRustErrors } from "../../scripts/regenerate-errors";
+import {
+  checkParity,
+  ERRORS_DOC_END_MARKER,
+  ERRORS_DOC_START_MARKER,
+  generateErrorsDocTable,
+  parseRustErrors,
+} from "../../scripts/regenerate-errors";
 import {
   ERROR_MESSAGES,
   PAYMENT_ERROR_DISCRIMINANTS,
@@ -108,6 +114,25 @@ describe("Error code registry uniqueness & TypeScript mirroring (#1411)", () => 
         `TypeScript name ${name} does not exist in Rust enum`,
       ).toBe(true);
     }
+  });
+
+  it("documents every contract error in the generated ERRORS.md table (#2330)", () => {
+    const errorsDoc = fs.readFileSync(
+      path.join(ROOT, "docs", "ERRORS.md"),
+      "utf8",
+    );
+    const start = errorsDoc.indexOf(ERRORS_DOC_START_MARKER);
+    const end = errorsDoc.indexOf(ERRORS_DOC_END_MARKER);
+    expect(start, "ERRORS.md missing start marker").toBeGreaterThanOrEqual(0);
+    expect(end, "ERRORS.md missing end marker").toBeGreaterThan(start);
+
+    const actualTable = errorsDoc.slice(
+      start,
+      end + ERRORS_DOC_END_MARKER.length,
+    );
+    expect(actualTable).toBe(generateErrorsDocTable(parseRustErrors()));
+    expect(actualTable).toContain("[`EscrowInDispute`](#err-319)");
+    expect(actualTable).toContain("[`ZeroAmountNotAllowed`](#err-320)");
   });
 
   it("passes scripts/regenerate-errors.ts --check parity verification", () => {

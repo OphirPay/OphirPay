@@ -133,7 +133,7 @@ jobs:
       # own schedule and has no access to that artifact, so build them here
       # (same toolchain and flags as ci.yml) rather than let the suite fail on
       # a missing file.
-      - uses: dtolnay/rust-toolchain@1.91.0
+      - uses: dtolnay/rust-toolchain@62b06d8e4ae0728df1020d4e7e75e9a881fca394 # 1.91.0
         with:
           targets: wasm32v1-none
 

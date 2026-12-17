@@ -242,8 +242,9 @@ export default function ApiKeysPage() {
         ) : usage?.keys.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
+              <caption className="sr-only">API key request usage</caption>
               <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-400">
-                <tr><th className="px-6 py-3 font-medium">Key</th><th className="px-6 py-3 font-medium">Requests ({usage.window})</th><th className="px-6 py-3 font-medium">All time</th><th className="px-6 py-3 font-medium">Last used</th></tr>
+                <tr><th scope="col" className="px-6 py-3 font-medium">Key</th><th scope="col" className="px-6 py-3 font-medium">Requests ({usage.window})</th><th scope="col" className="px-6 py-3 font-medium">All time</th><th scope="col" className="px-6 py-3 font-medium">Last used</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                 {usage.keys.map((key) => <tr key={key.id} className="text-gray-700 dark:text-gray-300">

@@ -292,6 +292,14 @@ pub struct SpendingLimitAction {
     pub is_active: bool,
 }
 
+/// Typed payload for setting a token's decimal precision through the timelock.
+#[contracttype]
+#[derive(Clone)]
+pub struct TokenDecimalsAction {
+    pub asset: Address,
+    pub decimals: u32,
+}
+
 /// Typed, on-chain representation of every timelockable admin operation.
 ///
 /// Storing a typed value (rather than the legacy free-form `data` string)
@@ -308,8 +316,7 @@ pub enum TimelockAction {
     GrantRole(RoleGrantAction),
     GovernanceConfig(GovernanceConfig),
     SpendingLimit(SpendingLimitAction),
-    /// Disable the admin timelock through the 24h delay.
-    SetTimelockEnabled(bool),
+    TokenDecimals(TokenDecimalsAction),
 }
 
 /// A timelocked admin action. Proposed now, executable after `unlocks_at`.

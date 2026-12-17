@@ -1,9 +1,11 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BatchDropzone, formatFileSize } from "@/components/batch/BatchDropzone";
+import { MemoByteCounter } from "@/components/batch/MemoByteCounter";
 import { escapeCsvField } from "@/lib/csv";
 import {
   applyDuplicateErrors,
@@ -320,15 +322,18 @@ export function CsvBatchImport({
         <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="csv-preview-table">
+              <caption className="sr-only">CSV recipient preview</caption>
               <thead>
                 <tr className="text-left text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50">
-                  <th className="py-2.5 px-3 font-medium w-12">#</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[240px]">
+                  <th scope="col" className="py-2.5 px-3 font-medium w-12">#</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[240px]">
                     Address
                   </th>
-                  <th className="py-2.5 px-3 font-medium w-36">Amount (XLM)</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[160px]">Memo</th>
-                  <th className="py-2.5 px-3 font-medium w-10" />
+                  <th scope="col" className="py-2.5 px-3 font-medium w-36">Amount (XLM)</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[160px]">Memo</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium w-10">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -371,7 +376,12 @@ export function CsvBatchImport({
                           value={r.values.memo}
                           error={r.errors.memo}
                           placeholder="Optional"
-                          maxLength={28}
+                          hint={
+                            <MemoByteCounter
+                              value={r.values.memo}
+                              testId={`csv-memo-counter-${r.sourceRow}`}
+                            />
+                          }
                           onChange={(v) => updateCell(r.id, "memo", v)}
                         />
                       </td>
@@ -457,7 +467,7 @@ function CellInput({
   placeholder,
   className,
   inputMode,
-  maxLength,
+  hint,
   onChange,
 }: {
   value: string;
@@ -465,7 +475,7 @@ function CellInput({
   placeholder?: string;
   className?: string;
   inputMode?: "decimal" | "text";
-  maxLength?: number;
+  hint?: ReactNode;
   onChange: (value: string) => void;
 }) {
   return (
@@ -476,7 +486,6 @@ function CellInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         inputMode={inputMode}
-        maxLength={maxLength}
         aria-invalid={!!error}
         aria-label={placeholder ?? "field"}
         className={cn(
@@ -487,6 +496,7 @@ function CellInput({
           className
         )}
       />
+      {hint}
       {error && (
         <p
           role="alert"

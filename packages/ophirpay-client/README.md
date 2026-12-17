@@ -16,6 +16,7 @@ npm install ./packages/ophirpay-client
 ## Use
 
 ```js
+import { randomUUID } from "node:crypto";
 import { OphirPayClient } from "@ophirpay/client";
 
 const client = new OphirPayClient({
@@ -23,15 +24,34 @@ const client = new OphirPayClient({
   apiKey: process.env.OPHIRPAY_API_KEY,
 });
 
-const payment = await client.createPayment({
-  recipient: "G...",
-  amount: 25,
-  assetCode: "XLM",
-});
+// Reuse this key when retrying the same payment after a timeout.
+const idempotencyKey = randomUUID();
+
+const payment = await client.createPayment(
+  {
+    sourceAccountId: "GACZ7ZELCUC5YGJ6JHIVLEZNR3XKYKOVUWD6H3IRFPRZMALNUYJZQM2U",
+    destAddress: "GACNKEDGJYLLVQDXWYEEPB47Y3JEV5JNZ3RQANTJIVKKEOXX4NC4YWHU",
+    amount: 25,
+    assetCode: "XLM",
+  },
+  { idempotencyKey }
+);
 
 const batch = await client.createBatch({ recipients: [/* … */] });
 const status = await client.getPayment(payment.id);
 ```
+
+The request body matches `createPaymentSchema` and the OpenAPI
+`CreatePaymentRequest`: `amount`, `sourceAccountId`, and `destAddress` are
+required, `assetCode` defaults to `XLM`, and `description`, `assetIssuer`,
+`memo`, and `memoType` are optional.
+
+Every mutation requires an `Idempotency-Key` header. Pass
+`{ idempotencyKey }` as the second argument to `createPayment` (or
+`createBatch`) to control it; when omitted, the client generates a fresh UUID
+per call. If a call times out and you retry it, reuse the **same**
+`idempotencyKey` so the server returns the original result instead of creating
+a second payment.
 
 `baseUrl` defaults to `OPHIRPAY_BASE_URL` (or `http://localhost:3000`) and
 `apiKey` to `OPHIRPAY_API_KEY`, so CI only needs to set the environment.
@@ -65,9 +85,14 @@ npm run generate:sdk -- --check   # fail if the committed output is stale (CI)
 ```ts
 import type { ApiRequestBodies, ApiResponseBodies, ApiHeaderParams } from "@ophirpay/client";
 
-const body: ApiRequestBodies["postApiPayments"] = { amount: 25, assetCode: "XLM" };
+const body: ApiRequestBodies["postApiPayments"] = {
+  sourceAccountId: "GACZ7ZELCUC5YGJ6JHIVLEZNR3XKYKOVUWD6H3IRFPRZMALNUYJZQM2U",
+  destAddress: "GACNKEDGJYLLVQDXWYEEPB47Y3JEV5JNZ3RQANTJIVKKEOXX4NC4YWHU",
+  amount: 25,
+  assetCode: "XLM",
+};
 type Created = ApiResponseBodies["postApiPayments"]["201"];
-const headers: ApiHeaderParams["postApiBatches"] = { "Idempotency-Key": crypto.randomUUID() };
+const headers: ApiHeaderParams["postApiPayments"] = { "Idempotency-Key": crypto.randomUUID() };
 ```
 
 Every entry is derived from `docs/openapi.yaml`, so a spec change that is not

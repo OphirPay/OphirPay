@@ -2,7 +2,7 @@
 // GENERATED FROM docs/openapi.yaml — DO NOT EDIT BY HAND.
 // Regenerate with: npm run generate:sdk
 //
-// 105 operations extracted from the committed OpenAPI spec.
+// 106 operations extracted from the committed OpenAPI spec.
 
 /** @typedef {{ name: string, method: string, path: string, summary: string, tags: string[], requestBody: boolean }} ApiOperation */
 
@@ -232,7 +232,7 @@ export const API_OPERATIONS = [
     "name": "getApiExportCsv",
     "method": "GET",
     "path": "/api/export/csv",
-    "summary": "Export payments to CSV",
+    "summary": "Export payments to CSV (deprecated)",
     "tags": [
       "Payments"
     ],
@@ -987,16 +987,6 @@ export const API_OPERATIONS = [
       "Scheduled Payments"
     ],
     "requestBody": false
-  },
-  {
-    "name": "postApiSettings",
-    "method": "POST",
-    "path": "/api/settings",
-    "summary": "Update application and RPC settings",
-    "tags": [
-      "Settings"
-    ],
-    "requestBody": true
   },
   {
     "name": "postApiStreams",

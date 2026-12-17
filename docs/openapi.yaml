@@ -1039,6 +1039,10 @@ paths:
       responses:
         "200":
           description: Batch details with child payments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetailResponse"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -2995,21 +2999,103 @@ paths:
         "413":
           description: Body exceeds the 16 KiB size limit
 
-  # ── CSV Export ────────────────────────────────────────────
+  # ── Contacts ──────────────────────────────────────────────
+  /api/contacts:
+    get:
+      tags: [Contacts]
+      summary: List address book contacts
+      description: Returns saved contacts for the authenticated user.
+      responses:
+        "200":
+          description: List of contacts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Contacts]
+      summary: Create an address book contact
+      description: Create a new contact with name/label, Stellar address, and optional memo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, description: Contact name }
+                label: { type: string, description: Contact label }
+                address: { type: string, description: Stellar address }
+                publicKey: { type: string, description: Stellar public key }
+                memo: { type: string, description: Optional memo }
+      responses:
+        "201":
+          description: Contact created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ── CSV Export (deprecated alias) ─────────────────────────
   /api/export/csv:
     get:
       tags: [Payments]
-      summary: Export payments to CSV
-      description: Export user payment roster to sanitized CSV (issue #1959).
+      summary: Export payments to CSV (deprecated)
+      deprecated: true
+      description: |
+        **Deprecated** — use `GET /api/payments/export?format=csv` instead.
+
+        Legacy alias for the streaming payment export. Requests are delegated
+        to `/api/payments/export` with `format=csv`, so they share the same
+        cursor-paged streaming behavior, filters and per-account quota. Every
+        response carries `Deprecation: true` and a `Link` header identifying
+        the successor version.
       responses:
         "200":
           description: CSV export file
+          headers:
+            Deprecation:
+              description: Always `true` for this deprecated endpoint.
+              schema: { type: string, example: "true" }
+            Link:
+              description: Successor endpoint for this export.
+              schema:
+                type: string
+                example: '</api/payments/export>; rel="successor-version"'
           content:
             text/csv:
               schema:
                 type: string
+        "400":
+          description: RFC 7807 problem details — an invalid filter was supplied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: RFC 7807 problem details — the per-account export quota is exhausted (`Retry-After` is set).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 
   # ── Settings ──────────────────────────────────────────────
   /api/settings:
@@ -3034,34 +3120,6 @@ paths:
                       permittedSchemes:
                         type: array
                         items: { type: string }
-    post:
-      tags: [Settings]
-      summary: Update application and RPC settings
-      description: Update RPC URL and application settings with SSRF protections.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                rpcUrl: { type: string }
-      responses:
-        "200":
-          description: Settings updated
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: object
-        "400":
-          $ref: "#/components/responses/ValidationError"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
   # ── Transactions ──────────────────────────────────────────
   /api/transactions:
     get:
@@ -3282,6 +3340,56 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PaymentResponse"
+
+    BatchDetailItem:
+      type: object
+      properties:
+        id: { type: string }
+        amount:
+          type: string
+          description: Exact decimal amount serialised as a string (never a float)
+        assetCode: { type: string }
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        memo: { type: string }
+        errorMessage: { type: string }
+
+    BatchProgress:
+      type: object
+      properties:
+        total: { type: integer }
+        pending: { type: integer }
+        sent: { type: integer }
+        failed: { type: integer }
+        percentComplete: { type: integer }
+
+    BatchDetailResponse:
+      type: object
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            id: { type: string }
+            userId: { type: string }
+            name: { type: string }
+            description: { type: [string, "null"] }
+            status:
+              type: string
+              enum: [CREATED, PROCESSING, COMPLETED, PARTIALLY_COMPLETED, FAILED]
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/BatchDetailItem"
+            progress:
+              $ref: "#/components/schemas/BatchProgress"
+        meta:
+          type: object
+          properties:
+            timestamp: { type: string, format: date-time }
 
     BulkCancelBatchResponse:
       type: object

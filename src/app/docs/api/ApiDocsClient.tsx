@@ -792,13 +792,14 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
                         </h4>
                         <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900">
                           <table className="w-full text-left text-xs">
+                            <caption className="sr-only">Endpoint parameters</caption>
                             <thead className="bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-400">
                               <tr>
-                                <th className="px-3 py-2 font-semibold">Name</th>
-                                <th className="px-3 py-2 font-semibold">In</th>
-                                <th className="px-3 py-2 font-semibold">Type</th>
-                                <th className="px-3 py-2 font-semibold">Description</th>
-                                <th className="px-3 py-2 font-semibold min-w-[200px]">Value (Try it out)</th>
+                                <th scope="col" className="px-3 py-2 font-semibold">Name</th>
+                                <th scope="col" className="px-3 py-2 font-semibold">In</th>
+                                <th scope="col" className="px-3 py-2 font-semibold">Type</th>
+                                <th scope="col" className="px-3 py-2 font-semibold">Description</th>
+                                <th scope="col" className="px-3 py-2 font-semibold min-w-[200px]">Value (Try it out)</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100 dark:divide-gray-800/60 font-mono">

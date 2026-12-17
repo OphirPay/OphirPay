@@ -1488,6 +1488,7 @@ mod tests {
         let signer = Address::generate(&env);
         let operator = Address::generate(&env);
         let spender = Address::generate(&env);
+        let token_asset = Address::generate(&env);
 
         let now = env.ledger().timestamp();
         assert!(client.is_timelock_enabled());
@@ -1498,24 +1499,26 @@ mod tests {
         client.grant_role(&owner, &operator, &Role::Operator);
         client.configure_governance(&owner, &0i128, &1000u64, &51u32, &true);
         client.set_spending_limit(&owner, &spender, &100i128, &1000i128, &0u64, &true);
+        client.set_token_decimals(&owner, &token_asset, &18u32);
 
         // Nothing is applied before the 24h delay.
-        assert_eq!(client.get_timelock_count(), 5);
+        assert_eq!(client.get_timelock_count(), 6);
         assert!(client.get_fee_config().is_none());
         assert!(client.get_multisig_config().is_none());
         assert!(client.get_role(&operator).is_none());
         assert!(client.get_governance_config().is_none());
         assert!(client.get_spending_limit(&spender).is_none());
+        assert_eq!(client.get_token_decimals(&token_asset), 7);
 
         // Every queued action is typed and stores its typed payload.
-        for id in 1..=5u64 {
+        for id in 1..=6u64 {
             let queued = client.get_timelocked_action(&id);
             assert!(!matches!(queued.action, TimelockAction::Legacy));
             assert!(!queued.executed);
         }
 
         // Premature execution is rejected for every action.
-        for id in 1..=5u64 {
+        for id in 1..=6u64 {
             assert_eq!(
                 client.try_execute_timelocked_action(&id),
                 Err(Ok(PaymentError::TimelockNotDue))
@@ -1523,7 +1526,7 @@ mod tests {
         }
 
         env.ledger().set_timestamp(now + TMLOCK_DELAY + 1);
-        for id in 1..=5u64 {
+        for id in 1..=6u64 {
             client.execute_timelocked_action(&id);
         }
 
@@ -1533,6 +1536,7 @@ mod tests {
         assert!(matches!(client.get_role(&operator), Some(Role::Operator)));
         assert_eq!(client.get_governance_config().unwrap().quorum_bps, 51);
         assert_eq!(client.get_spending_limit(&spender).unwrap().daily_limit, 100);
+        assert_eq!(client.get_token_decimals(&token_asset), 18);
 
         // Executed actions cannot be replayed.
         assert_eq!(
@@ -1548,14 +1552,17 @@ mod tests {
         let owner = Address::generate(&env);
         let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
+        let token_asset = Address::generate(&env);
 
         disable_timelock_for_setup(&env, &contract_id);
         assert!(!client.is_timelock_enabled());
 
         client.set_fee_config(&owner, &50u32, &100u32, &200u32, &10i128, &1i128, &true);
+        client.set_token_decimals(&owner, &token_asset, &18u32);
 
         assert_eq!(client.get_timelock_count(), 0);
         assert_eq!(client.get_fee_config().unwrap().payment_fee_bps, 50);
+        assert_eq!(client.get_token_decimals(&token_asset), 18);
     }
 
     #[test]

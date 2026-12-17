@@ -110,7 +110,6 @@ export type ApiOperationName =
   | "postApiRequestsIdRemind"
   | "postApiScheduled"
   | "postApiScheduledRun"
-  | "postApiSettings"
   | "postApiStreams"
   | "postApiWebhooks"
   | "postApiWebhooksIdDeliveriesDeliveryIdRedeliver"

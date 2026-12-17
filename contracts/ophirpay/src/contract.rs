@@ -679,6 +679,9 @@ impl OphirPayContract {
     // ═══════════════════════════════════════════════════════════
 
     /// Configure allowable decimal precision for a specific token asset (owner only).
+    ///
+    /// Routed through the 24h admin timelock when enabled; the audit entry is
+    /// recorded when the precision is actually applied.
     pub fn set_token_decimals(
         env: Env,
         caller: Address,
@@ -690,12 +693,34 @@ impl OphirPayContract {
         if decimals > MAX_TOKEN_DECIMALS {
             return Err(PaymentError::InvalidDecimalPrecision);
         }
+        let action = TokenDecimalsAction { asset, decimals };
+        if Self::timelock_is_enabled(&env) {
+            Self::queue_timelock_action(&env, &caller, TimelockAction::TokenDecimals(action))?;
+            return Ok(());
+        }
+        Self::apply_token_decimals(&env, &caller, action)
+    }
+
+    fn apply_token_decimals(
+        env: &Env,
+        caller: &Address,
+        action: TokenDecimalsAction,
+    ) -> Result<(), PaymentError> {
+        if action.decimals > MAX_TOKEN_DECIMALS {
+            return Err(PaymentError::InvalidDecimalPrecision);
+        }
+        let key = (TOKEN_DEC_KEY, action.asset);
+        env.storage().persistent().set(&key, &action.decimals);
         env.storage()
             .persistent()
-            .set(&(TOKEN_DEC_KEY, asset.clone()), &decimals);
-        env.storage()
-            .persistent()
-            .extend_ttl(&(TOKEN_DEC_KEY, asset), BUMP_MIN_TTL, BUMP_MAX_TTL);
+            .extend_ttl(&key, BUMP_MIN_TTL, BUMP_MAX_TTL);
+        record_audit(
+            env,
+            "token_decimals_set",
+            caller,
+            0,
+            "Token decimal precision updated",
+        );
         Ok(())
     }
 
@@ -843,7 +868,7 @@ impl OphirPayContract {
             TimelockAction::GrantRole(_) => "grant_role",
             TimelockAction::GovernanceConfig(_) => "configure_governance",
             TimelockAction::SpendingLimit(_) => "set_spending_limit",
-            TimelockAction::SetTimelockEnabled(_) => "set_timelock_enabled",
+            TimelockAction::TokenDecimals(_) => "set_token_decimals",
         }
     }
 
@@ -936,8 +961,8 @@ impl OphirPayContract {
             TimelockAction::SpendingLimit(limit) => {
                 Self::apply_spending_limit(env, proposed_by, limit.clone())
             }
-            TimelockAction::SetTimelockEnabled(enabled) => {
-                Self::apply_timelock_enabled(env, proposed_by, *enabled)
+            TimelockAction::TokenDecimals(action) => {
+                Self::apply_token_decimals(env, proposed_by, action.clone())
             }
         }
     }

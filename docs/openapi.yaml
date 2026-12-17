@@ -1039,6 +1039,10 @@ paths:
       responses:
         "200":
           description: Batch details with child payments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetailResponse"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -1104,6 +1108,17 @@ paths:
     post:
       tags: [Recurring]
       summary: Create a recurring payment
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 255 }
+          description: >-
+            Required. A unique value per logical recurring payment; reuse the
+            same key when retrying. The first successful request stores the
+            response for 24 hours, and a repeat with the same key answers 409
+            with that exact body (plus `Idempotency-Replay: true`) instead of
+            creating a second schedule.
       requestBody:
         required: true
         content:
@@ -1115,6 +1130,12 @@ paths:
           description: Recurrence created
         "400":
           $ref: "#/components/responses/ValidationError"
+        "409":
+          description: >-
+            This Idempotency-Key was already used. The body is the original
+            response; `Idempotency-Replay: true` and `X-Original-Status` identify
+            it as a replay. If the first request is still in flight, the body is
+            an error with code `OPERATION_IN_PROGRESS` and a `Retry-After` header.
     patch:
       tags: [Recurring]
       summary: Pause or resume a recurring payment
@@ -1198,6 +1219,17 @@ paths:
       tags: [Scheduled Payments]
       summary: Create a scheduled payment
       security: [{ ApiKeyAuth: [] }, { BearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 255 }
+          description: >-
+            Required. A unique value per logical scheduled payment; reuse the
+            same key when retrying. The first successful request stores the
+            response for 24 hours, and a repeat with the same key answers 409
+            with that exact body (plus `Idempotency-Replay: true`) instead of
+            scheduling a second payment.
       requestBody:
         required: true
         content:
@@ -1231,6 +1263,12 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >-
+            This Idempotency-Key was already used. The body is the original
+            response; `Idempotency-Replay: true` and `X-Original-Status` identify
+            it as a replay. If the first request is still in flight, the body is
+            an error with code `OPERATION_IN_PROGRESS` and a `Retry-After` header.
     delete:
       tags: [Scheduled Payments]
       summary: Cancel a scheduled payment that has not executed
@@ -1282,12 +1320,69 @@ paths:
     get:
       tags: [Payment Requests]
       summary: List payment requests
+      description: |
+        Lists the authenticated user's payment requests, newest first
+        (`createdAt DESC, id DESC`).
+
+        Two pagination modes:
+
+        - **Keyset (default)** — pass `limit` (default 50, max 100) and, for
+          subsequent pages, the opaque `cursor` returned in
+          `meta.nextCursor`. Rows are fetched with `take = limit + 1` to
+          compute `hasMore`, so each page costs O(limit) and ordering is
+          stable under concurrent inserts.
+        - **Offset (legacy)** — pass `page` + `limit` to get `meta` with
+          `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev`.
+          `nextCursor` is `null` in offset mode.
+
+        `cursor` and `page` are mutually exclusive (400 if both provided).
+        A malformed or tampered cursor returns 400 with error code
+        `INVALID_CURSOR`.
+      security: [{ ApiKeyAuth: [] }, { BearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+          description: Offset page number. Mutually exclusive with cursor.
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+          description: >-
+            Opaque keyset cursor from a previous response's meta.nextCursor.
       responses:
         "200":
-          description: List of payment requests
+          description: Paginated list of payment requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedPaymentRequests"
+        "400":
+          description: >-
+            Invalid pagination parameters (limit out of range), malformed
+            cursor (`INVALID_CURSOR`), or both `page` and `cursor` supplied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       tags: [Payment Requests]
       summary: Create a payment request / payment link
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 255 }
+          description: >-
+            Required. A unique value per logical payment request; reuse the same
+            key when retrying. The first successful request stores the response
+            for 24 hours, and a repeat with the same key answers 409 with that
+            exact body (plus `Idempotency-Replay: true`) instead of creating a
+            second request or sending a duplicate webhook.
       requestBody:
         required: true
         content:
@@ -1299,6 +1394,12 @@ paths:
           description: Payment request created
         "400":
           $ref: "#/components/responses/ValidationError"
+        "409":
+          description: >-
+            This Idempotency-Key was already used. The body is the original
+            response; `Idempotency-Replay: true` and `X-Original-Status` identify
+            it as a replay. If the first request is still in flight, the body is
+            an error with code `OPERATION_IN_PROGRESS` and a `Retry-After` header.
   /api/requests/{id}/paid:
     post:
       tags: [Payment Requests]
@@ -1384,6 +1485,16 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >-
+            The account already has the maximum of 20 webhooks
+            (`MAX_WEBHOOKS_PER_USER`). Delete an existing webhook before
+            creating another. Enforced transactionally so concurrent creates
+            cannot exceed the cap.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     patch:
       tags: [Webhooks]
       summary: Rotate a webhook signing secret
@@ -2382,6 +2493,16 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >-
+            The account already has the maximum of 20 notification hooks
+            (`MAX_HOOKS_PER_USER`). Deactivate or delete an existing hook
+            before creating another. Enforced transactionally so concurrent
+            creates cannot exceed the cap.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /api/hooks/{id}:
     patch:
@@ -2878,74 +2999,50 @@ paths:
         "413":
           description: Body exceeds the 16 KiB size limit
 
-  # ── Contacts ──────────────────────────────────────────────
-  /api/contacts:
-    get:
-      tags: [Contacts]
-      summary: List address book contacts
-      description: Returns saved contacts for the authenticated user.
-      responses:
-        "200":
-          description: List of contacts
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: array
-                    items:
-                      type: object
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-    post:
-      tags: [Contacts]
-      summary: Create an address book contact
-      description: Create a new contact with name/label, Stellar address, and optional memo.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name: { type: string, description: Contact name }
-                label: { type: string, description: Contact label }
-                address: { type: string, description: Stellar address }
-                publicKey: { type: string, description: Stellar public key }
-                memo: { type: string, description: Optional memo }
-      responses:
-        "201":
-          description: Contact created
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: object
-        "400":
-          $ref: "#/components/responses/ValidationError"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
-  # ── CSV Export ────────────────────────────────────────────
+  # ── CSV Export (deprecated alias) ─────────────────────────
   /api/export/csv:
     get:
       tags: [Payments]
-      summary: Export payments to CSV
-      description: Export user payment roster to sanitized CSV (issue #1959).
+      summary: Export payments to CSV (deprecated)
+      deprecated: true
+      description: |
+        **Deprecated** — use `GET /api/payments/export?format=csv` instead.
+
+        Legacy alias for the streaming payment export. Requests are delegated
+        to `/api/payments/export` with `format=csv`, so they share the same
+        cursor-paged streaming behavior, filters and per-account quota. Every
+        response carries `Deprecation: true` and a `Link` header identifying
+        the successor version.
       responses:
         "200":
           description: CSV export file
+          headers:
+            Deprecation:
+              description: Always `true` for this deprecated endpoint.
+              schema: { type: string, example: "true" }
+            Link:
+              description: Successor endpoint for this export.
+              schema:
+                type: string
+                example: '</api/payments/export>; rel="successor-version"'
           content:
             text/csv:
               schema:
                 type: string
+        "400":
+          description: RFC 7807 problem details — an invalid filter was supplied.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: RFC 7807 problem details — the per-account export quota is exhausted (`Retry-After` is set).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 
   # ── Settings ──────────────────────────────────────────────
   /api/settings:
@@ -2970,34 +3067,6 @@ paths:
                       permittedSchemes:
                         type: array
                         items: { type: string }
-    post:
-      tags: [Settings]
-      summary: Update application and RPC settings
-      description: Update RPC URL and application settings with SSRF protections.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                rpcUrl: { type: string }
-      responses:
-        "200":
-          description: Settings updated
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success: { type: boolean }
-                  data:
-                    type: object
-        "400":
-          $ref: "#/components/responses/ValidationError"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-
   # ── Transactions ──────────────────────────────────────────
   /api/transactions:
     get:
@@ -3166,6 +3235,42 @@ components:
             nextCursor: { type: [string, "null"] }
             hasMore: { type: boolean }
 
+    PaginatedPaymentRequests:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              amount: { type: number }
+              assetCode: { type: string }
+              assetIssuer: { type: [string, "null"] }
+              status: { type: string }
+              description: { type: [string, "null"] }
+              recipientAddress: { type: [string, "null"] }
+              dueDate: { type: [string, "null"], format: date-time }
+              createdAt: { type: string, format: date-time }
+              updatedAt: { type: string, format: date-time }
+        meta:
+          type: object
+          description: |
+            Keyset mode (default): `limit`, `nextCursor`, `hasMore`.
+            Offset mode (when `page` is passed): adds `page`, `total`,
+            `totalPages`, `hasNext`, `hasPrev` with `nextCursor: null`.
+          properties:
+            page: { type: integer }
+            limit: { type: integer }
+            total: { type: integer }
+            totalPages: { type: integer }
+            hasNext: { type: boolean }
+            hasPrev: { type: boolean }
+            nextCursor: { type: [string, "null"] }
+            hasMore: { type: boolean }
+
     BatchResponse:
       type: object
       properties:
@@ -3182,6 +3287,56 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PaymentResponse"
+
+    BatchDetailItem:
+      type: object
+      properties:
+        id: { type: string }
+        amount:
+          type: string
+          description: Exact decimal amount serialised as a string (never a float)
+        assetCode: { type: string }
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        memo: { type: string }
+        errorMessage: { type: string }
+
+    BatchProgress:
+      type: object
+      properties:
+        total: { type: integer }
+        pending: { type: integer }
+        sent: { type: integer }
+        failed: { type: integer }
+        percentComplete: { type: integer }
+
+    BatchDetailResponse:
+      type: object
+      properties:
+        success: { type: boolean, const: true }
+        data:
+          type: object
+          properties:
+            id: { type: string }
+            userId: { type: string }
+            name: { type: string }
+            description: { type: [string, "null"] }
+            status:
+              type: string
+              enum: [CREATED, PROCESSING, COMPLETED, PARTIALLY_COMPLETED, FAILED]
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/BatchDetailItem"
+            progress:
+              $ref: "#/components/schemas/BatchProgress"
+        meta:
+          type: object
+          properties:
+            timestamp: { type: string, format: date-time }
 
     BulkCancelBatchResponse:
       type: object

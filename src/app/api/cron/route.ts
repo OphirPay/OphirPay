@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import { CronRunStatus } from "@prisma/client";
+
 import {
   errorResponse,
   handleApiError,
@@ -455,10 +457,10 @@ async function runScheduledPayments(request: Request) {
           skipped: summary.skipped,
           status:
             summary.failed > 0 && summary.executed > 0
-              ? "PARTIAL"
+              ? CronRunStatus.PARTIAL
               : summary.failed > 0
-              ? "FAILED"
-              : "SUCCESS",
+              ? CronRunStatus.FAILED
+              : CronRunStatus.SUCCESS,
           completedAt: new Date(),
         },
       });

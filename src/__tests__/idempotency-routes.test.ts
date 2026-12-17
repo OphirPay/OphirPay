@@ -22,6 +22,9 @@ import { beforeEach,describe, expect, it, vi } from "vitest";
 const {
   mockClaim,
   mockPaymentCreate,
+  mockScheduledCreate,
+  mockRecurrenceCreate,
+  mockPaymentRequestCreate,
   mockGetAuthContext,
   mockSimulate,
   mockInvalidateCaches,
@@ -29,6 +32,9 @@ const {
 } = vi.hoisted(() => ({
   mockClaim: vi.fn(),
   mockPaymentCreate: vi.fn(),
+  mockScheduledCreate: vi.fn(),
+  mockRecurrenceCreate: vi.fn(),
+  mockPaymentRequestCreate: vi.fn(),
   mockGetAuthContext: vi.fn(),
   mockSimulate: vi.fn(),
   mockInvalidateCaches: vi.fn(),
@@ -36,7 +42,12 @@ const {
 }));
 
 vi.mock("@/lib/prisma", () => ({
-  default: { payment: { create: mockPaymentCreate } },
+  default: {
+    payment: { create: mockPaymentCreate },
+    scheduledPayment: { create: mockScheduledCreate },
+    recurrence: { create: mockRecurrenceCreate },
+    paymentRequest: { create: mockPaymentRequestCreate },
+  },
 }));
 
 vi.mock("@/lib/auth-session", () => ({
@@ -68,6 +79,9 @@ vi.mock("@/lib/api-cache", () => ({
 import { POST as createBatch } from "@/app/api/batches/route";
 import { POST as createEscrow } from "@/app/api/escrows/route";
 import { POST as createPayment } from "@/app/api/payments/route";
+import { POST as createRecurring } from "@/app/api/recurring/route";
+import { POST as createPaymentRequest } from "@/app/api/requests/route";
+import { POST as createScheduled } from "@/app/api/scheduled/route";
 import { POST as createStream } from "@/app/api/streams/route";
 import { generateCsrfToken } from "@/lib/csrf";
 import { IDEMPOTENCY_RESPONSE_TTL_SECONDS } from "@/lib/idempotency";
@@ -361,5 +375,198 @@ describe("POST /api/batches — idempotency", () => {
     expect(res.status).toBe(409);
     expect(res.headers.get("X-Original-Status")).toBe("200");
     expect(await res.json()).toEqual(original);
+  });
+});
+
+describe("POST /api/scheduled — idempotency", () => {
+  const body = {
+    amount: 25,
+    assetCode: "XLM",
+    destAddress: DEST,
+    memo: "Invoice 1042",
+    memoType: "TEXT",
+    scheduledAt: "2099-01-01T00:00:00.000Z",
+  };
+
+  it("rejects a request without an Idempotency-Key before creating anything", async () => {
+    const res = await createScheduled(
+      postRequest("http://localhost/api/scheduled", body)
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockClaim).not.toHaveBeenCalled();
+    expect(mockScheduledCreate).not.toHaveBeenCalled();
+  });
+
+  it("creates once and replays the 201 body as 409 for a repeated key", async () => {
+    const { claim, remember } = acquiredClaim();
+    mockClaim.mockResolvedValue(claim);
+    mockScheduledCreate.mockResolvedValue({
+      id: "sched_1",
+      amount: 25,
+      assetCode: "XLM",
+      status: "SCHEDULED",
+    });
+
+    const first = await createScheduled(
+      postRequest("http://localhost/api/scheduled", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+    expect(first.status).toBe(201);
+    expect(mockClaim).toHaveBeenCalledWith(USER_ID, KEY);
+    expect(mockScheduledCreate).toHaveBeenCalledTimes(1);
+    const original = await first.json();
+    expect(remember).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 201, body: original })
+    );
+
+    mockClaim.mockResolvedValue({
+      status: "replay",
+      response: { status: 201, body: original },
+    });
+    const second = await createScheduled(
+      postRequest("http://localhost/api/scheduled", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+    expect(second.status).toBe(409);
+    expect(second.headers.get("Idempotency-Replay")).toBe("true");
+    expect(await second.json()).toEqual(original);
+    expect(mockScheduledCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a concurrent duplicate with 409 and Retry-After", async () => {
+    mockClaim.mockResolvedValue({ status: "in-flight", retryAfterSeconds: 5 });
+
+    const res = await createScheduled(
+      postRequest("http://localhost/api/scheduled", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+
+    expect(res.status).toBe(409);
+    expect(res.headers.get("Retry-After")).toBe("5");
+    expect(mockScheduledCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/recurring — idempotency", () => {
+  const body = {
+    name: "Monthly SaaS",
+    frequency: "MONTHLY",
+    amount: 50,
+    assetCode: "XLM",
+    destAddress: DEST,
+    sourceAccountId: SOURCE,
+  };
+
+  it("rejects a request without an Idempotency-Key before creating anything", async () => {
+    const res = await createRecurring(
+      postRequest("http://localhost/api/recurring", body)
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockClaim).not.toHaveBeenCalled();
+    expect(mockRecurrenceCreate).not.toHaveBeenCalled();
+  });
+
+  it("creates once and replays the 201 body as 409 for a repeated key", async () => {
+    const { claim, remember } = acquiredClaim();
+    mockClaim.mockResolvedValue(claim);
+    mockRecurrenceCreate.mockResolvedValue({
+      id: "rec_1",
+      name: "Monthly SaaS",
+      frequency: "MONTHLY",
+      amount: 50,
+    });
+
+    const first = await createRecurring(
+      postRequest("http://localhost/api/recurring", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+    expect(first.status).toBe(201);
+    expect(mockClaim).toHaveBeenCalledWith(USER_ID, KEY);
+    expect(mockRecurrenceCreate).toHaveBeenCalledTimes(1);
+    const original = await first.json();
+    expect(remember).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 201, body: original })
+    );
+
+    mockClaim.mockResolvedValue({
+      status: "replay",
+      response: { status: 201, body: original },
+    });
+    const second = await createRecurring(
+      postRequest("http://localhost/api/recurring", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual(original);
+    expect(mockRecurrenceCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("POST /api/requests — idempotency", () => {
+  const body = {
+    amount: 100,
+    assetCode: "XLM",
+    description: "Invoice #101",
+    recipientEmail: "payer@example.com",
+    notificationEmail: "owner@example.com",
+    recipientAddress: DEST,
+  };
+
+  it("rejects a request without an Idempotency-Key before creating anything", async () => {
+    const res = await createPaymentRequest(
+      postRequest("http://localhost/api/requests", body)
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockClaim).not.toHaveBeenCalled();
+    expect(mockPaymentRequestCreate).not.toHaveBeenCalled();
+  });
+
+  it("creates once and replays the 201 body as 409 for a repeated key", async () => {
+    const { claim, remember } = acquiredClaim();
+    mockClaim.mockResolvedValue(claim);
+    mockPaymentRequestCreate.mockResolvedValue({
+      id: "req_1",
+      amount: 100,
+      assetCode: "XLM",
+      description: "Invoice #101",
+      status: "PENDING",
+      createdAt: new Date("2026-10-01T10:00:00.000Z"),
+    });
+
+    const first = await createPaymentRequest(
+      postRequest("http://localhost/api/requests", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+    expect(first.status).toBe(201);
+    expect(mockClaim).toHaveBeenCalledWith(USER_ID, KEY);
+    expect(mockPaymentRequestCreate).toHaveBeenCalledTimes(1);
+    const original = await first.json();
+    expect(remember).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 201, body: original })
+    );
+    expect(mockDispatchWebhook).toHaveBeenCalledTimes(1);
+
+    mockClaim.mockResolvedValue({
+      status: "replay",
+      response: { status: 201, body: original },
+    });
+    const second = await createPaymentRequest(
+      postRequest("http://localhost/api/requests", body, {
+        "Idempotency-Key": KEY,
+      })
+    );
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual(original);
+    expect(mockPaymentRequestCreate).toHaveBeenCalledTimes(1);
+    expect(mockDispatchWebhook).toHaveBeenCalledTimes(1);
   });
 });

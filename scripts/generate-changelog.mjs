@@ -29,6 +29,7 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+
 import process from "node:process";
 
 const DEFAULT_REPO = "OphirPay/OphirPay";
@@ -460,7 +461,7 @@ Options:
       `git log ${range} --format="%x1e%H%x1f%h%x1f%an%x1f%ae%x1f%ad%x1f%s%x1f%b"`,
       { encoding: "utf8" }
     );
-  } catch (error) {
+  } catch {
     // If range fails (e.g. shallow clone or invalid tag), try last 30 commits
     try {
       rawLog = execSync(

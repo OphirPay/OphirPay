@@ -19,7 +19,7 @@ import {
   onSessionRevoked,
   setUnsavedDrafts,
 } from "@/lib/session-lifecycle";
-import { fetchXlmBalance } from "@/lib/stellar";
+import { fetchXlmAccountDetails, fetchXlmBalance } from "@/lib/stellar";
 
 // ── Mocks ──────────────────────────────────────────────────────
 //
@@ -70,6 +70,7 @@ vi.mock("@/lib/wallets", () => ({
 
 vi.mock("@/lib/stellar", () => ({
   fetchXlmBalance: vi.fn(),
+  fetchXlmAccountDetails: vi.fn(),
   getAccountExplorerUrl: () => "https://stellar.expert/explorer/testnet/account/x",
   XLM_STROOPS: 1e7,
   STELLAR_NETWORK: "TESTNET",
@@ -127,6 +128,11 @@ describe("wallet disconnect clears cached balance", () => {
   beforeEach(() => {
     vi.mocked(fetchXlmBalance).mockReset();
     vi.mocked(fetchXlmBalance).mockResolvedValue("123.4500000");
+    vi.mocked(fetchXlmAccountDetails).mockReset();
+    vi.mocked(fetchXlmAccountDetails).mockResolvedValue({
+      balance: "123.4500000",
+      subentryCount: 0,
+    });
     mocks.connector.connect.mockResolvedValue({
       publicKey: mocks.TEST_PUBLIC_KEY,
       network: "TESTNET",
@@ -176,10 +182,10 @@ describe("wallet disconnect clears cached balance", () => {
     const user = userEvent.setup();
     renderApp();
 
-    let resolveBalance!: (value: string) => void;
-    vi.mocked(fetchXlmBalance).mockImplementation(
+    let resolveBalance!: (value: { balance: string; subentryCount: number }) => void;
+    vi.mocked(fetchXlmAccountDetails).mockImplementation(
       () =>
-        new Promise<string>((resolve) => {
+        new Promise<{ balance: string; subentryCount: number }>((resolve) => {
           resolveBalance = resolve;
         }),
     );
@@ -197,7 +203,7 @@ describe("wallet disconnect clears cached balance", () => {
     // The stale response arrives AFTER disconnect — it must be ignored.
     // Flush the continuation deterministically so this assertion can't pass
     // merely because the stale update hasn't committed yet.
-    resolveBalance("999.9900000");
+    resolveBalance({ balance: "999.9900000", subentryCount: 0 });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

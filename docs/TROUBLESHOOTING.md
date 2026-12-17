@@ -177,6 +177,24 @@ npm ci
 3. Check [status.stellar.org](https://status.stellar.org) for an outage.
 4. Retry — transient timeouts are normal; the app retries automatically.
 
+### Configuring RPC fallbacks (failover)
+
+**Symptom**: You want Soroban calls to survive a primary RPC outage, or you need to know why a configured fallback is being ignored.
+
+**Cause**: Failover is driven by a per-network default list plus an optional override; fallbacks on a different network are rejected.
+
+**Resolution**:
+
+1. **Per-network defaults**: When `STELLAR_RPC_FALLBACK_URLS` is unset, the app builds a fallback list for the configured `NEXT_PUBLIC_STELLAR_NETWORK` — testnet primaries only get other **testnet** providers, and public/mainnet primaries only get other **mainnet** providers. No default fallback is ever on a different network.
+2. **Override**: Set `STELLAR_RPC_FALLBACK_URLS` to a comma-separated list of RPC URLs (see `.env.example`), e.g.:
+   ```bash
+   STELLAR_RPC_FALLBACK_URLS="https://rpc-provider-a.example.com,https://rpc-provider-b.example.com"
+   ```
+   Restart the server after changing it — env is read at boot.
+3. **Passphrase validation**: Each configured fallback is checked with `getNetwork()`. Any fallback whose network passphrase differs from the primary's is **logged and dropped** from the list, so a misconfigured URL can never silently serve the wrong network's state.
+4. **What fails over**: Read-only Soroban calls (simulations, ledger reads, event polling) go through the circuit breaker and failover selector, so they move to a healthy fallback when the primary errors. **Transaction submission does not fail over** — it stays on the primary endpoint so the network passphrase and sequence/state stay consistent.
+5. **Verify**: `GET /api/health` reports the active endpoint and the `rpcFailover` block; it reflects the same selector the calls use. Check the server logs for dropped-fallback warnings if a URL you configured isn't being used.
+
 ### `Horizon timeout` / Horizon requests fail
 
 **Symptom**: Account/balance lookups fail; the dashboard shows no balances.

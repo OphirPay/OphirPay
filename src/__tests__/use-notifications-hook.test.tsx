@@ -146,6 +146,74 @@ describe("useNotifications", () => {
     expect(result.current.notifications).toHaveLength(1);
   });
 
+  it("keeps distinct lifecycle events that share a paymentId/txHash", () => {
+    saveStoredNotifications([]);
+    const { result } = renderHook(() => useNotifications());
+
+    act(() => {
+      result.current.addNotification({
+        type: "payment.submitted",
+        paymentId: "pay-1",
+        txHash: "tx-lifecycle",
+        amount: "10 XLM",
+      });
+      result.current.addNotification({
+        type: "payment.failed",
+        paymentId: "pay-1",
+        txHash: "tx-lifecycle",
+        amount: "10 XLM",
+      });
+    });
+
+    expect(result.current.notifications).toHaveLength(2);
+    expect(result.current.notifications.map((n) => n.type)).toEqual([
+      "payment.failed",
+      "payment.created",
+    ]);
+  });
+
+  it("keeps submitted and completed events even when they share a paymentId", () => {
+    saveStoredNotifications([]);
+    const { result } = renderHook(() => useNotifications());
+
+    act(() => {
+      result.current.addNotification({
+        type: "payment.submitted",
+        paymentId: "pay-2",
+        txHash: "tx-complete",
+      });
+      result.current.addNotification({
+        type: "payment.completed",
+        paymentId: "pay-2",
+        txHash: "tx-complete",
+      });
+    });
+
+    expect(result.current.notifications).toHaveLength(2);
+    expect(result.current.notifications.map((n) => n.type)).toEqual([
+      "payment.completed",
+      "payment.created",
+    ]);
+  });
+
+  it("collapses duplicate deliveries of the same event", () => {
+    saveStoredNotifications([]);
+    const { result } = renderHook(() => useNotifications());
+    const event = {
+      type: "payment.submitted",
+      paymentId: "pay-3",
+      txHash: "tx-duplicate-event",
+    };
+
+    act(() => {
+      result.current.addNotification(event);
+      result.current.addNotification(event);
+    });
+
+    expect(result.current.notifications).toHaveLength(1);
+    expect(result.current.notifications[0].id).toBe("pay-3");
+  });
+
   it("caps the list at 50 notifications", () => {
     saveStoredNotifications([]);
     const { result } = renderHook(() => useNotifications());

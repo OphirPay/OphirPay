@@ -21,6 +21,10 @@ import {
 } from "./fee-stats";
 import { getStellarErrorMessage } from "./stellar-error";
 import {
+  executeWithCircuitBreaker,
+  getSorobanServerForUrl,
+} from "./stellar-rpc";
+import {
   getHorizonTimeoutMs,
   getSorobanTimeoutMs,
   getStellarTimeoutMs,
@@ -48,17 +52,84 @@ export const SPONSOR_MIN_STARTING_BALANCE = "1";
 
 // ── Stellar Network Configuration ──────────────────────────────
 
-export const STELLAR_NETWORK: "TESTNET" | "PUBLIC" =
-  (process.env.NEXT_PUBLIC_STELLAR_NETWORK as "TESTNET" | "PUBLIC") ||
-  "TESTNET";
+export type StellarNetwork = "TESTNET" | "PUBLIC";
+
+const DEFAULT_SOROBAN_RPC_URLS: Record<StellarNetwork, string> = {
+  TESTNET: "https://soroban-testnet.stellar.org:443",
+  PUBLIC: "https://soroban.stellar.org:443",
+};
+
+const DEFAULT_HORIZON_URLS: Record<StellarNetwork, string> = {
+  TESTNET: "https://horizon-testnet.stellar.org",
+  PUBLIC: "https://horizon.stellar.org",
+};
+
+/**
+ * Resolve and validate the configured Stellar network.
+ *
+ * An unset value defaults to `TESTNET`; any other value must be exactly
+ * `TESTNET` or `PUBLIC`, otherwise we fail fast with a clear message instead
+ * of silently accepting a typo (e.g. `MAINNET`) and mixing passphrases with
+ * testnet endpoints.
+ */
+export function resolveStellarNetwork(
+  raw: string | undefined = process.env.NEXT_PUBLIC_STELLAR_NETWORK
+): StellarNetwork {
+  if (raw === undefined || raw === "") {
+    return "TESTNET";
+  }
+  if (raw === "TESTNET" || raw === "PUBLIC") {
+    return raw;
+  }
+  throw new Error(
+    `Invalid NEXT_PUBLIC_STELLAR_NETWORK value "${raw}". ` +
+      `Expected "TESTNET" or "PUBLIC".`
+  );
+}
+
+export const STELLAR_NETWORK: StellarNetwork = resolveStellarNetwork();
 
 export const SOROBAN_RPC_URL =
   process.env.NEXT_PUBLIC_STELLAR_RPC_URL ||
-  "https://soroban-testnet.stellar.org:443";
+  DEFAULT_SOROBAN_RPC_URLS[STELLAR_NETWORK];
 
 export const HORIZON_URL =
   process.env.NEXT_PUBLIC_STELLAR_HORIZON_URL ||
-  "https://horizon-testnet.stellar.org";
+  DEFAULT_HORIZON_URLS[STELLAR_NETWORK];
+
+/**
+ * Warn at startup when an explicitly configured endpoint looks like it
+ * belongs to the other network (e.g. a `testnet` URL while running on
+ * `PUBLIC`), which otherwise produces confusing transaction failures.
+ */
+function warnOnNetworkUrlMismatch(): void {
+  const explicitUrls: Array<[string, string | undefined]> = [
+    ["NEXT_PUBLIC_STELLAR_RPC_URL", process.env.NEXT_PUBLIC_STELLAR_RPC_URL],
+    [
+      "NEXT_PUBLIC_STELLAR_HORIZON_URL",
+      process.env.NEXT_PUBLIC_STELLAR_HORIZON_URL,
+    ],
+  ];
+
+  for (const [name, value] of explicitUrls) {
+    if (!value) continue;
+    const lower = value.toLowerCase();
+    const looksTestnet = lower.includes("testnet");
+    if (STELLAR_NETWORK === "PUBLIC" && looksTestnet) {
+      console.warn(
+        `[stellar] ${name} points at a testnet endpoint ("${value}") ` +
+          `while NEXT_PUBLIC_STELLAR_NETWORK is PUBLIC.`
+      );
+    } else if (STELLAR_NETWORK === "TESTNET" && !looksTestnet) {
+      console.warn(
+        `[stellar] ${name} does not look like a testnet endpoint ("${value}") ` +
+          `while NEXT_PUBLIC_STELLAR_NETWORK is TESTNET.`
+      );
+    }
+  }
+}
+
+warnOnNetworkUrlMismatch();
 
 export const NETWORK_PASSPHRASE =
   process.env.STELLAR_NETWORK_PASSPHRASE ||
@@ -93,7 +164,16 @@ export function getHorizonServer(): Horizon.Server {
 
 let _sorobanServer: rpc.Server | null = null;
 
-export function getSorobanServer(): rpc.Server {
+/**
+ * Primary Soroban RPC server, pinned to `SOROBAN_RPC_URL`.
+ *
+ * This is the endpoint used for transaction submission. Submission is
+ * intentionally NOT failed over: a signed transaction is bound to a network
+ * passphrase, and failing over to a provider that serves a different network
+ * would silently reject (or worse, misroute) the transaction. Read-only calls
+ * should use `getSorobanServer()` / `executeWithCircuitBreaker()` instead.
+ */
+export function getPrimarySorobanServer(): rpc.Server {
   if (!_sorobanServer) {
     _sorobanServer = new rpc.Server(SOROBAN_RPC_URL, {
       allowHttp: false,
@@ -107,6 +187,39 @@ export function getSorobanServer(): rpc.Server {
     getSorobanTimeoutMs(),
     "Soroban RPC"
   );
+}
+
+/**
+ * Soroban RPC server for read-only calls (simulations, ledger reads, event
+ * polling).
+ *
+ * Resolves the currently healthy endpoint through the failover selector
+ * (`getWorkingRpcServer` in `rpc-failover.ts`) so that a provider outage
+ * transparently moves reads to a secondary endpoint. The circuit breaker
+ * state reported by `/api/health` and `/api/metrics` is the same state this
+ * selector reads, so health output matches what calls actually use.
+ *
+ * For calls that need retry/failover semantics, prefer wrapping the call in
+ * `executeWithCircuitBreaker()` from `stellar-rpc.ts`.
+ */
+export function getSorobanServer(): rpc.Server {
+  return getSorobanServerForUrl(undefined, {
+    allowHttp: false,
+    timeout: getSorobanTimeoutMs(),
+  });
+}
+
+/**
+ * Execute a read-only Soroban RPC call with circuit-breaker protection and
+ * automatic failover to the next healthy endpoint.
+ *
+ * Use this for simulations, ledger reads and event polling. Do NOT use it for
+ * transaction submission — see `getPrimarySorobanServer()`.
+ */
+export async function withSorobanFailover<T>(
+  operation: (server: rpc.Server) => Promise<T>
+): Promise<T> {
+  return executeWithCircuitBreaker(operation);
 }
 
 // ── Transaction Fees (issue #825) ──────────────────────────────
@@ -143,13 +256,33 @@ export async function resolveTransactionFee(
 
 // ── Balance Fetching ───────────────────────────────────────────
 
-export async function fetchXlmBalance(publicKey: string): Promise<string> {
+export interface XlmAccountDetails {
+  balance: string;
+  subentryCount: number;
+}
+
+/**
+ * Load the native balance and subentry count together from one Horizon
+ * account lookup. The subentry count is needed to compute the account's
+ * minimum reserve before sending.
+ */
+export async function fetchXlmAccountDetails(
+  publicKey: string
+): Promise<XlmAccountDetails> {
   const server = getHorizonServer();
   const account = await server.loadAccount(publicKey);
   const xlmBalance = account.balances.find(
     (b) => b.asset_type === "native"
   );
-  return xlmBalance ? xlmBalance.balance : "0";
+  return {
+    balance: xlmBalance ? xlmBalance.balance : "0",
+    subentryCount:
+      typeof account.subentry_count === "number" ? account.subentry_count : 0,
+  };
+}
+
+export async function fetchXlmBalance(publicKey: string): Promise<string> {
+  return (await fetchXlmAccountDetails(publicKey)).balance;
 }
 
 /**
@@ -660,6 +793,26 @@ export async function submitSignedTx(
     NETWORK_PASSPHRASE
   );
   return server.submitTransaction(transaction);
+}
+
+/**
+ * Submit a signed Soroban transaction.
+ *
+ * Submission is deliberately pinned to the primary RPC endpoint
+ * (`getPrimarySorobanServer()`): the transaction is signed for
+ * `NETWORK_PASSPHRASE`, and failing over to a provider on a different network
+ * would produce confusing `tx_bad_auth`/`tx_failed` errors. Read-only calls
+ * (simulation, ledger reads) do fail over — see `withSorobanFailover()`.
+ */
+export async function submitSorobanTransaction(
+  signedXdr: string
+): Promise<rpc.Api.SendTransactionResponse> {
+  const server = getPrimarySorobanServer();
+  const transaction = TransactionBuilder.fromXDR(
+    signedXdr,
+    NETWORK_PASSPHRASE
+  );
+  return server.sendTransaction(transaction);
 }
 
 /** Derive the public key of the account behind a Stellar secret key. */

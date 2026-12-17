@@ -4,6 +4,7 @@
 // used by the PR bundle-analysis CI job.
 
 import { describe, expect, it } from "vitest";
+
 import { diffReports, renderMarkdown } from "./bundle-diff.mjs";
 
 type Route = {

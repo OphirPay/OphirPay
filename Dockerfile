@@ -88,6 +88,12 @@ RUN apt-get update -qq \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
+# The runtime only runs `node server.js`. Remove the npm, npx and corepack
+# bundled with the base image: they are unused here, and npm's vendored
+# dependencies (e.g. `tar`) are what the image scan flags.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+  /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+
 # Non-root system user and group for runtime least-privilege (issue #2026)
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs

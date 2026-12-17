@@ -60,6 +60,14 @@ function newIdempotencyKey(): string {
   return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
+export interface ApiResponseMeta {
+  timestamp?: string;
+  limit?: number;
+  nextCursor?: string | null;
+  hasMore?: boolean;
+  [key: string]: unknown;
+}
+
 /**
  * Fetch wrapper that throws structured ApiError on non-2xx responses.
  * Automatically attaches the CSRF token and an Idempotency-Key to mutation
@@ -70,7 +78,7 @@ function newIdempotencyKey(): string {
  * retry, so a retried request is recognised as the same operation rather than
  * a second payment.
  */
-async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+async function fetchApiJson(url: string, init?: RequestInit): Promise<unknown> {
   const method = init?.method ?? "GET";
   const headers = new Headers(init?.headers);
   headers.set("Content-Type", "application/json");
@@ -120,8 +128,31 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     throw { code, message } satisfies ApiError;
   }
 
-  const json = await res.json();
-  return json.data ?? json;
+  return res.json();
+}
+
+async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const json = await fetchApiJson(url, init);
+  if (json && typeof json === "object" && "data" in json) {
+    return (json as { data?: T }).data ?? (json as T);
+  }
+  return json as T;
+}
+
+/**
+ * Like `apiFetch`, but preserves the response `meta` envelope for paginated
+ * endpoints (nextCursor / hasMore / limit).
+ */
+export async function apiFetchWithMeta<T>(
+  url: string,
+  init?: RequestInit,
+): Promise<{ data: T; meta: ApiResponseMeta }> {
+  const json = await fetchApiJson(url, init);
+  if (json && typeof json === "object" && "data" in json) {
+    const envelope = json as { data: T; meta?: ApiResponseMeta };
+    return { data: envelope.data, meta: envelope.meta ?? {} };
+  }
+  return { data: json as T, meta: {} };
 }
 
 /**

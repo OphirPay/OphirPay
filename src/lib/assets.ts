@@ -45,9 +45,38 @@ export const XLM_ASSET: AssetInfo = {
 /** Get the known asset info for a given asset code (defaults to XLM). */
 export function getAssetInfo(code: string): AssetInfo {
   const upper = code.toUpperCase();
-  if (upper === "USDC") return USDC_TESTNET;
+  if (upper === "USDC") {
+    return process.env.NEXT_PUBLIC_STELLAR_NETWORK === "PUBLIC" ? USDC_MAINNET : USDC_TESTNET;
+  }
   if (upper === "XLM") return XLM_ASSET;
-  return { code: upper, type: "credit_alphanum4", displayName: upper, decimals: 7 };
+  const type = upper.length > 4 ? "credit_alphanum12" : "credit_alphanum4";
+  return { code: upper, type, displayName: upper, decimals: 7 };
+}
+
+/**
+ * Resolve an asset from its code and issuer.
+ * Matches known assets by both code and issuer (e.g. USDC testnet vs mainnet),
+ * and otherwise returns an AssetInfo carrying the supplied code and issuer.
+ */
+export function getAssetInfoByCodeAndIssuer(code: string, issuer?: string): AssetInfo {
+  const upper = code.toUpperCase();
+
+  if (upper === "XLM" && !issuer) return XLM_ASSET;
+
+  if (upper === "USDC" && issuer) {
+    if (issuer === USDC_TESTNET.issuer) return USDC_TESTNET;
+    if (issuer === USDC_MAINNET.issuer) return USDC_MAINNET;
+  }
+
+  if (!issuer) return getAssetInfo(upper);
+
+  return {
+    code: upper,
+    issuer,
+    type: upper.length <= 4 ? "credit_alphanum4" : "credit_alphanum12",
+    displayName: upper,
+    decimals: 7,
+  };
 }
 
 /** Format a stroop amount based on asset decimals. */

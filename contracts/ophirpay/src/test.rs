@@ -14,17 +14,25 @@ mod tests {
         e.register_stellar_asset_contract(admin.clone())
     }
 
+    /// Opt a fixture out of the admin timelock directly in storage. Production
+    /// callers must queue `set_timelock_enabled(false)` and wait 24h.
+    fn disable_timelock_for_setup(env: &Env, contract_id: &Address) {
+        env.as_contract(contract_id, || {
+            env.storage().instance().set(&TIMELOCK_ENABLED, &false);
+        });
+    }
+
     // ── Admin Tests ─────────────────────────────────────────
 
     #[test]
     fn test_init_and_owner() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let version = client.init(&owner);
+        let version = CONTRACT_VERSION;
         assert_eq!(version, CONTRACT_VERSION);
         assert_eq!(client.get_owner(), owner);
         assert_eq!(client.get_payment_count(), 0);
@@ -34,12 +42,11 @@ mod tests {
     fn test_init_twice_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         // v27 client try_ variant surfaces the exact contract error
         assert_eq!(
             client.try_init(&owner),
@@ -51,14 +58,13 @@ mod tests {
     fn test_transfer_ownership() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let new_owner = Address::generate(&env);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // transfer_ownership is now a two-step proposal: the owner does not
         // change until the proposed new owner accepts after the timelock.
@@ -75,13 +81,12 @@ mod tests {
     fn test_unauthorized_transfer_ownership_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let rando = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.transfer_ownership(&rando, &rando); // should panic
     }
 
@@ -92,15 +97,14 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1000);
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let id = client.record_payment(
             &payer,
@@ -136,14 +140,13 @@ mod tests {
     fn test_record_payment_rejects_idempotency_key_payload_conflict() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         client.record_payment(
             &payer,
@@ -172,15 +175,14 @@ mod tests {
     fn test_record_payment_zero_amount_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         assert_eq!(
             client.try_record_payment(
                 &payer,
@@ -209,15 +211,14 @@ mod tests {
     fn test_cancel_payment_by_owner() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.record_payment(
             &payer,
             &payee,
@@ -239,18 +240,17 @@ mod tests {
     fn test_create_and_release_escrow() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&depositor, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let escrow_id = client.create_escrow(
             &depositor,
@@ -281,10 +281,10 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(100_000);
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let arbiter = Address::generate(&env);
@@ -293,8 +293,7 @@ mod tests {
         let token_client = token::Client::new(&env, &sac);
         sac_client.mint(&depositor, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         env.ledger().set_timestamp(1000);
 
         let escrow_id = client.create_escrow(
@@ -334,10 +333,10 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(100_000);
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let arbiter = Address::generate(&env);
@@ -346,8 +345,7 @@ mod tests {
         let token_client = token::Client::new(&env, &sac);
         sac_client.mint(&depositor, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // 1. Set cooling-off period to 3600 seconds (1 hour)
         client.set_min_dispute_period(&owner, &3600u64);
@@ -404,10 +402,10 @@ mod tests {
     fn test_claim_escrow_after_deadline() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -415,8 +413,7 @@ mod tests {
         sac_client.mint(&depositor, &10_000i128);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.create_escrow(
             &depositor,
             &beneficiary,
@@ -441,10 +438,10 @@ mod tests {
         // subsequent operations in the same transaction are not blocked.
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -452,8 +449,7 @@ mod tests {
         sac_client.mint(&depositor, &10_000i128);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.create_escrow(
             &depositor,
             &beneficiary,
@@ -498,10 +494,10 @@ mod tests {
     fn test_claim_escrow_before_deadline_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -509,8 +505,7 @@ mod tests {
         sac_client.mint(&depositor, &10_000i128);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.create_escrow(
             &depositor,
             &beneficiary,
@@ -530,10 +525,10 @@ mod tests {
     fn test_create_and_claim_stream() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let creator = Address::generate(&env);
         let recipient = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -541,8 +536,7 @@ mod tests {
         sac_client.mint(&creator, &10_000i128);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let stream_id = client.create_stream(
             &creator,
@@ -577,10 +571,10 @@ mod tests {
     fn test_cancel_stream_returns_unvested() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let creator = Address::generate(&env);
         let recipient = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -588,8 +582,7 @@ mod tests {
         sac_client.mint(&creator, &10_000i128);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.create_stream(
             &creator,
             &recipient,
@@ -669,10 +662,10 @@ mod tests {
     fn test_claim_stream_with_overflowing_vesting_pays_correct_balance() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let creator = Address::generate(&env);
         let recipient = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -680,8 +673,7 @@ mod tests {
         sac_client.mint(&creator, &i128::MAX);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let stream_id = client.create_stream(
             &creator,
@@ -720,18 +712,17 @@ mod tests {
     fn test_create_batch() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let creator = Address::generate(&env);
         let p1 = Address::generate(&env);
         let p2 = Address::generate(&env);
         let p3 = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let payees = vec![&env, p1.clone(), p2.clone(), p3.clone()];
         let amounts = vec![&env, 100i128, 200i128, 300i128];
@@ -765,15 +756,14 @@ mod tests {
     fn test_batch_payment_gas_benchmark() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let creator = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // 1. Measure gas consumption for a single payment
         let single_payee = Address::generate(&env);
@@ -857,15 +847,14 @@ mod tests {
     fn test_empty_batch_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let creator = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let payees = Vec::<Address>::new(&env);
         let amounts = Vec::<i128>::new(&env);
@@ -884,14 +873,13 @@ mod tests {
     fn test_unauthorized_caller_cannot_pause() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let non_admin = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let subsystem = 1u32;
         assert!(!client.is_subsystem_paused(&subsystem));
@@ -921,15 +909,14 @@ mod tests {
     fn test_pause_blocks_record_payment() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         assert!(!client.is_paused());
 
         client.emergency_pause_all(&owner);
@@ -966,17 +953,16 @@ mod tests {
     fn test_pause_blocks_create_escrow() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&depositor, &1000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.emergency_pause_all(&owner);
 
         client.create_escrow(
@@ -995,9 +981,9 @@ mod tests {
     fn test_pause_blocks_create_stream() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let creator = Address::generate(&env);
         let recipient = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -1005,8 +991,7 @@ mod tests {
         sac_client.mint(&creator, &1000i128);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.emergency_pause_all(&owner);
 
         client.create_stream(
@@ -1027,15 +1012,14 @@ mod tests {
     fn test_cancel_already_cancelled_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.record_payment(
             &payer,
             &payee,
@@ -1058,17 +1042,16 @@ mod tests {
     fn test_multisig_configure_and_propose() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let signer1 = Address::generate(&env);
         let signer2 = Address::generate(&env);
         let signer3 = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let signers = vec![&env, signer1.clone(), signer2.clone(), signer3.clone()];
         client.set_multisig_config(&owner, &2u32, &signers, &true);
@@ -1097,17 +1080,16 @@ mod tests {
     fn test_multisig_approve_and_execute() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let signer1 = Address::generate(&env);
         let signer2 = Address::generate(&env);
         let signer3 = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let signers = vec![&env, signer1.clone(), signer2.clone(), signer3.clone()];
         client.set_multisig_config(&owner, &2u32, &signers, &true);
@@ -1135,14 +1117,13 @@ mod tests {
     fn test_multisig_threshold_cannot_exceed_signer_count() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let signer1 = Address::generate(&env);
         let signer2 = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let signers = vec![&env, signer1.clone(), signer2.clone()];
 
@@ -1172,13 +1153,12 @@ mod tests {
     fn test_spending_limit_approved() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let user = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.set_spending_limit(
             &owner,
             &user,
@@ -1196,13 +1176,12 @@ mod tests {
     fn test_spending_limit_rejected() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let user = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.set_spending_limit(&owner, &user, &100i128, &1000i128, &0u64, &true);
 
         let result = client.check_spending(&user, &500i128);
@@ -1213,16 +1192,15 @@ mod tests {
     fn test_spending_limit_exceeded() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // 1. Configure 1,000 stroop spending limit
         client.set_spending_limit(&owner, &payer, &1000i128, &5000i128, &0u64, &true);
@@ -1261,13 +1239,12 @@ mod tests {
     fn test_escalation_rules() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let user = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.configure_escalation(&owner, &100i128, &1000i128, &true);
 
         let result = client.check_spending(&user, &2000i128);
@@ -1280,13 +1257,12 @@ mod tests {
     fn test_grant_and_revoke_role() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let operator = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.grant_role(&owner, &operator, &Role::Operator);
 
         let role = client.get_role(&operator);
@@ -1303,15 +1279,14 @@ mod tests {
     fn test_audit_log_after_payment() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let _ = client.record_payment(
             &payer,
             &payee,
@@ -1334,15 +1309,14 @@ mod tests {
     fn test_create_recurring_payment() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let creator = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let id = client.create_recurring(
             &creator,
@@ -1364,16 +1338,15 @@ mod tests {
     fn test_execute_recurring_payment() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let creator = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let id = client.create_recurring(
             &creator,
@@ -1395,15 +1368,14 @@ mod tests {
     fn test_cancel_recurring_payment() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let creator = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let id = client.create_recurring(
             &creator,
             &payee,
@@ -1425,12 +1397,11 @@ mod tests {
     fn test_set_and_get_fee_config() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.set_fee_config(&owner, &50u32, &100u32, &200u32, &10i128, &1i128, &true);
 
         let config = client.get_fee_config();
@@ -1444,7 +1415,7 @@ mod tests {
     fn test_calculate_fee() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let contract_id = env.register(OphirPayContract, (Address::generate(&env),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
         let fee = client.calculate_fee(&1000i128, &100u32);
@@ -1460,13 +1431,12 @@ mod tests {
     fn test_timelocked_action_propose_and_execute() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let id = client.propose_timelocked_action(
             &owner,
@@ -1491,12 +1461,11 @@ mod tests {
     fn test_timelocked_action_cancel() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let id = client.propose_timelocked_action(
             &owner,
             &String::from_str(&env, "pause"),
@@ -1513,15 +1482,15 @@ mod tests {
     fn test_admin_actions_are_queued_and_dispatched_by_timelock() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let signer = Address::generate(&env);
         let operator = Address::generate(&env);
         let spender = Address::generate(&env);
+        let token_asset = Address::generate(&env);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
         assert!(client.is_timelock_enabled());
 
         let signers = vec![&env, signer.clone()];
@@ -1530,24 +1499,26 @@ mod tests {
         client.grant_role(&owner, &operator, &Role::Operator);
         client.configure_governance(&owner, &0i128, &1000u64, &51u32, &true);
         client.set_spending_limit(&owner, &spender, &100i128, &1000i128, &0u64, &true);
+        client.set_token_decimals(&owner, &token_asset, &18u32);
 
         // Nothing is applied before the 24h delay.
-        assert_eq!(client.get_timelock_count(), 5);
+        assert_eq!(client.get_timelock_count(), 6);
         assert!(client.get_fee_config().is_none());
         assert!(client.get_multisig_config().is_none());
         assert!(client.get_role(&operator).is_none());
         assert!(client.get_governance_config().is_none());
         assert!(client.get_spending_limit(&spender).is_none());
+        assert_eq!(client.get_token_decimals(&token_asset), 7);
 
         // Every queued action is typed and stores its typed payload.
-        for id in 1..=5u64 {
+        for id in 1..=6u64 {
             let queued = client.get_timelocked_action(&id);
             assert!(!matches!(queued.action, TimelockAction::Legacy));
             assert!(!queued.executed);
         }
 
         // Premature execution is rejected for every action.
-        for id in 1..=5u64 {
+        for id in 1..=6u64 {
             assert_eq!(
                 client.try_execute_timelocked_action(&id),
                 Err(Ok(PaymentError::TimelockNotDue))
@@ -1555,7 +1526,7 @@ mod tests {
         }
 
         env.ledger().set_timestamp(now + TMLOCK_DELAY + 1);
-        for id in 1..=5u64 {
+        for id in 1..=6u64 {
             client.execute_timelocked_action(&id);
         }
 
@@ -1565,6 +1536,7 @@ mod tests {
         assert!(matches!(client.get_role(&operator), Some(Role::Operator)));
         assert_eq!(client.get_governance_config().unwrap().quorum_bps, 51);
         assert_eq!(client.get_spending_limit(&spender).unwrap().daily_limit, 100);
+        assert_eq!(client.get_token_decimals(&token_asset), 18);
 
         // Executed actions cannot be replayed.
         assert_eq!(
@@ -1577,18 +1549,140 @@ mod tests {
     fn test_admin_actions_execute_immediately_when_timelock_disabled() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
+        let token_asset = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         assert!(!client.is_timelock_enabled());
 
         client.set_fee_config(&owner, &50u32, &100u32, &200u32, &10i128, &1i128, &true);
+        client.set_token_decimals(&owner, &token_asset, &18u32);
 
         assert_eq!(client.get_timelock_count(), 0);
         assert_eq!(client.get_fee_config().unwrap().payment_fee_bps, 50);
+        assert_eq!(client.get_token_decimals(&token_asset), 18);
+    }
+
+    #[test]
+    fn test_disable_timelock_is_queued_for_24h() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
+
+        let now = 1_000_000u64;
+        env.ledger().set_timestamp(now);
+        assert!(client.is_timelock_enabled());
+
+        let action_id = client
+            .set_timelock_enabled(&owner, &false)
+            .expect("disable should return a timelock action id");
+        assert_eq!(action_id, 1);
+        assert!(client.is_timelock_enabled());
+        assert_eq!(client.get_timelock_count(), 1);
+
+        let action = client.get_timelocked_action(&action_id);
+        assert!(!action.executed);
+        assert_eq!(action.unlocks_at, now + TMLOCK_DELAY);
+        assert!(matches!(
+            action.action,
+            TimelockAction::SetTimelockEnabled(false)
+        ));
+
+        env.ledger().set_timestamp(now + TMLOCK_DELAY - 1);
+        assert_eq!(
+            client.try_execute_timelocked_action(&action_id),
+            Err(Ok(PaymentError::TimelockNotDue))
+        );
+        assert!(client.is_timelock_enabled());
+
+        env.ledger().set_timestamp(now + TMLOCK_DELAY);
+        client.execute_timelocked_action(&action_id);
+        assert!(!client.is_timelock_enabled());
+        assert!(client.get_timelocked_action(&action_id).executed);
+    }
+
+    #[test]
+    fn test_enable_timelock_is_immediate() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
+
+        let now = 1_000_000u64;
+        env.ledger().set_timestamp(now);
+
+        let disable_id = client
+            .set_timelock_enabled(&owner, &false)
+            .expect("disable queued");
+        env.ledger().set_timestamp(now + TMLOCK_DELAY);
+        client.execute_timelocked_action(&disable_id);
+        assert!(!client.is_timelock_enabled());
+
+        let result = client.set_timelock_enabled(&owner, &true);
+        assert_eq!(result, None);
+        assert!(client.is_timelock_enabled());
+        assert_eq!(client.get_timelock_count(), 1);
+
+        // Already enabled: enabling again stays immediate and queues nothing.
+        let result = client.set_timelock_enabled(&owner, &true);
+        assert_eq!(result, None);
+        assert!(client.is_timelock_enabled());
+        assert_eq!(client.get_timelock_count(), 1);
+    }
+
+    #[test]
+    fn test_admin_setters_are_queued_while_disable_is_pending() {
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
+        let signer = Address::generate(&env);
+        let operator = Address::generate(&env);
+        let spender = Address::generate(&env);
+
+        let now = 1_000_000u64;
+        env.ledger().set_timestamp(now);
+
+        let disable_id = client
+            .set_timelock_enabled(&owner, &false)
+            .expect("disable queued");
+        assert_eq!(disable_id, 1);
+        assert!(client.is_timelock_enabled());
+
+        let signers = vec![&env, signer.clone()];
+        client.set_fee_config(&owner, &50u32, &100u32, &200u32, &10i128, &1i128, &true);
+        client.set_multisig_config(&owner, &1u32, &signers, &true);
+        client.grant_role(&owner, &operator, &Role::Operator);
+        client.configure_governance(&owner, &0i128, &1000u64, &51u32, &true);
+        client.set_spending_limit(&owner, &spender, &100i128, &1000i128, &0u64, &true);
+
+        // The pending disable has not made admin setters immediate.
+        assert!(client.is_timelock_enabled());
+        assert_eq!(client.get_timelock_count(), 6);
+        assert!(client.get_fee_config().is_none());
+        assert!(client.get_multisig_config().is_none());
+        assert!(client.get_role(&operator).is_none());
+        assert!(client.get_governance_config().is_none());
+        assert!(client.get_spending_limit(&spender).is_none());
+
+        env.ledger().set_timestamp(now + TMLOCK_DELAY);
+        for id in 2..=6u64 {
+            client.execute_timelocked_action(&id);
+        }
+        client.execute_timelocked_action(&disable_id);
+
+        assert_eq!(client.get_fee_config().unwrap().payment_fee_bps, 50);
+        assert!(client.get_multisig_config().is_some());
+        assert!(matches!(client.get_role(&operator), Some(Role::Operator)));
+        assert!(client.get_governance_config().is_some());
+        assert!(client.get_spending_limit(&spender).is_some());
+        assert!(!client.is_timelock_enabled());
     }
 
     // ── Governance Tests ───────────────────────────────────
@@ -1597,15 +1691,14 @@ mod tests {
     fn test_governance_proposal_vote_execute() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let proposer = Address::generate(&env);
         let voter = Address::generate(&env);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         client.configure_governance(&owner, &0i128, &1000u64, &51u32, &true);
 
@@ -1641,14 +1734,13 @@ mod tests {
     fn test_request_refund() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let asset = Address::generate(&env);
         let pid = client.record_payment(
             &payer,
@@ -1678,17 +1770,16 @@ mod tests {
     fn test_approve_and_process_refund() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&owner, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let pid = client.record_payment(
             &payer,
             &payee,
@@ -1728,16 +1819,15 @@ mod tests {
     fn test_refund_rejects_unauthorized_requester() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let stranger = Address::generate(&env);
         let asset = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let pid = client.record_payment(
             &payer,
             &payee,
@@ -1785,12 +1875,11 @@ mod tests {
     fn test_refund_not_found() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let result = client.try_get_refund(&999);
         assert!(result.is_err());
     }
@@ -1799,14 +1888,13 @@ mod tests {
     fn test_reason_code_analytics() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let asset = Address::generate(&env);
         let pid = client.record_payment(
             &payer,
@@ -1843,12 +1931,11 @@ mod tests {
     fn test_emergency_pause_all() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Pause all (even without emitter linked, pauses OphirPay)
         client.emergency_pause_all(&owner);
@@ -1863,13 +1950,12 @@ mod tests {
     fn test_set_and_get_emitter() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let emitter = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.set_emitter(&owner, &emitter);
 
         let stored = client.get_emitter();
@@ -1882,13 +1968,12 @@ mod tests {
     fn test_register_and_unregister_hook() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let subscriber = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let hid = client.register_hook(
             &subscriber,
@@ -1920,12 +2005,11 @@ mod tests {
     fn test_get_hooks_by_event_empty() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         let hooks = client.get_hooks_by_event(&String::from_str(&env, "nonexistent"));
         assert_eq!(hooks.len(), 0);
     }
@@ -1936,12 +2020,11 @@ mod tests {
     fn test_fee_config_versioning() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Set config twice
         client.set_fee_config(&owner, &100u32, &200u32, &300u32, &10i128, &1i128, &true);
@@ -1964,15 +2047,14 @@ mod tests {
     fn test_multisig_config_versioning() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let s1 = Address::generate(&env);
         let s2 = Address::generate(&env);
         let s3 = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let signers_v1 = vec![&env, s1.clone(), s2.clone()];
         client.set_multisig_config(&owner, &2u32, &signers_v1, &true);
@@ -1990,14 +2072,13 @@ mod tests {
     fn test_two_step_ownership_transfer() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let new_owner = Address::generate(&env);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Propose transfer
         client.transfer_ownership(&owner, &new_owner);
@@ -2025,13 +2106,12 @@ mod tests {
     fn test_accept_ownership_before_timelock_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let new_owner = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.transfer_ownership(&owner, &new_owner);
         // Should panic — timelock hasn't elapsed
         client.accept_ownership(&new_owner);
@@ -2041,13 +2121,12 @@ mod tests {
     fn test_cancel_ownership_transfer() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let new_owner = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.transfer_ownership(&owner, &new_owner);
         assert!(client.get_pending_owner().is_some());
 
@@ -2062,10 +2141,10 @@ mod tests {
     fn test_emergency_withdraw_locked_funds_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -2075,8 +2154,7 @@ mod tests {
         // Also fund the contract directly (simulates accidentally-sent tokens)
         sac_client.mint(&contract_id, &5_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Create an escrow — this locks 1000 tokens
         client.create_escrow(
@@ -2105,18 +2183,17 @@ mod tests {
     fn test_double_release_escrow_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&depositor, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         client.create_escrow(
             &depositor,
@@ -2142,18 +2219,17 @@ mod tests {
     fn test_double_claim_escrow_fails() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let depositor = Address::generate(&env);
         let beneficiary = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&depositor, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let deadline = env.ledger().timestamp() + 100;
         client.create_escrow(
@@ -2184,12 +2260,11 @@ mod tests {
     fn test_fee_version_history_capped() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Create 150 fee config changes
         for i in 0u32..150u32 {
@@ -2217,10 +2292,10 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1000);
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -2228,8 +2303,7 @@ mod tests {
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&contract_id, &10_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Record a payment first
         client.record_payment(
@@ -2275,16 +2349,15 @@ mod tests {
     fn test_refund_rejected() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         client.record_payment(
             &payer,
@@ -2315,18 +2388,17 @@ mod tests {
     fn test_multisig_threshold_enforcement() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let signer1 = Address::generate(&env);
         let signer2 = Address::generate(&env);
         let signer3 = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Configure 2-of-3 multisig
         let signers = vec![&env, signer1.clone(), signer2.clone(), signer3.clone()];
@@ -2366,17 +2438,16 @@ mod tests {
     fn test_multisig_duplicate_approval_rejected() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let signer1 = Address::generate(&env);
         let signer2 = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let signers = vec![&env, signer1.clone(), signer2.clone()];
         client.set_multisig_config(&owner, &2u32, &signers, &true);
@@ -2403,17 +2474,16 @@ mod tests {
     fn test_spending_limit_expiry_rejects_spend() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
         let now = env.ledger().timestamp();
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Set spending limit that expires in 100 seconds
         client.set_spending_limit(&owner, &payer, &10000i128, &50000i128, &(now + 100), &true);
@@ -2463,16 +2533,15 @@ mod tests {
     fn test_atomic_spend_updates_spend_counters() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         client.set_spending_limit(&owner, &payer, &5000i128, &10000i128, &0, &true);
 
@@ -2515,10 +2584,10 @@ mod tests {
     fn test_spending_limit_sliding_window_resets_after_24_hours() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let owner = Address::generate(&env);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
@@ -2526,8 +2595,7 @@ mod tests {
         let t0 = 100_000u64;
         env.ledger().set_timestamp(t0);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let daily_limit = 10_000i128;
         let monthly_limit = 100_000i128;
@@ -2593,14 +2661,13 @@ mod tests {
     fn test_double_vote_rejected() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let proposer = Address::generate(&env);
         let voter = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         client.configure_governance(&owner, &0i128, &1000u64, &51u32, &true);
 
         let deposit_asset = Address::generate(&env);
@@ -2628,13 +2695,12 @@ mod tests {
     fn test_deposit_too_low_rejected() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let proposer = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         // Set min_proposal_deposit to 100
         client.configure_governance(&owner, &100i128, &1000u64, &51u32, &true);
 
@@ -2658,15 +2724,14 @@ mod tests {
     fn test_reentrancy_lock_rejects_nested_calls() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let user = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         assert_eq!(client.is_reentrancy_locked(), false);
         assert_eq!(client.get_locked_balance(), 0);
@@ -2740,9 +2805,9 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000_000);
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let user = Address::generate(&env);
         let payee1 = Address::generate(&env);
         let payee2 = Address::generate(&env);
@@ -2751,8 +2816,7 @@ mod tests {
         let sac_client = token::StellarAssetClient::new(&env, &sac);
         sac_client.mint(&user, &10_000_000i128);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
         assert_eq!(client.get_locked_balance(), 0);
 
         // 1. Create Escrow 1 (1_000_000)
@@ -2822,11 +2886,10 @@ mod tests {
     fn test_get_bump_policy_returns_constants() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let (min, max, maintenance) = client.get_bump_policy();
         assert_eq!(min, 5_000);
@@ -2838,10 +2901,9 @@ mod tests {
     fn test_bump_storage_noop_on_empty_ranges() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
-        let _ = client.init(&owner);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
         let zero = (0u64, 0u64);
         let bumped = client.bump_storage(
@@ -2856,15 +2918,14 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000_000);
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Record a payment so there's a persistent entry to bump.
         client.record_payment(
@@ -2903,10 +2964,9 @@ mod tests {
         // an empty range should cost ~5 000 instructions (instance bump only).
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
-        let _ = client.init(&owner);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
         let zero = (0u64, 0u64);
         // Empty ranges — minimal gas.
@@ -2937,15 +2997,14 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000_000);
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payer = Address::generate(&env);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // Create 2 payments and 1 batch (2 payments in batch).
         client.record_payment(
@@ -3009,12 +3068,11 @@ mod tests {
     fn test_get_subscriber_hooks_caps_and_flags_truncation() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let subscriber = Address::generate(&env);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let overflow_count = MAX_READER_ENTRIES + 5;
         for i in 0..overflow_count {
@@ -3051,12 +3109,11 @@ mod tests {
     fn test_get_subscriber_hooks_at_cap_is_not_truncated() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let subscriber = Address::generate(&env);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         for _ in 0..MAX_READER_ENTRIES {
             client.register_hook(
@@ -3081,13 +3138,12 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000_000);
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         let overflow_count: u64 = (MAX_READER_ENTRIES + 5) as u64;
         for _ in 0..overflow_count {
@@ -3143,13 +3199,12 @@ mod tests {
         let env = Env::default();
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000_000);
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let payee = Address::generate(&env);
         let sac = create_token_contract(&env, &owner);
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // The batch record is written straight to storage rather than through
         // `create_batch`: the writer emits one event per recipient and a
@@ -3207,13 +3262,13 @@ mod tests {
     fn test_reinitialize_fails_preserves_contract_state() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let attacker = Address::generate(&env);
 
         // 1. Initial valid initialization
-        let version = client.init(&owner);
+        let version = CONTRACT_VERSION;
         assert_eq!(version, CONTRACT_VERSION);
         assert_eq!(client.get_owner(), owner);
         assert_eq!(client.get_version(), CONTRACT_VERSION);
@@ -3242,11 +3297,10 @@ mod tests {
     fn test_timelocked_action_delay_expiration_boundary() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
         let now = 1_000_000u64;
         env.ledger().set_timestamp(now);
 
@@ -3296,12 +3350,11 @@ mod tests {
 
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // 1. Initial fee configuration
         let timestamp_1 = 1_000_000u64;
@@ -3382,14 +3435,13 @@ mod tests {
     fn test_token_decimal_precision_conversion() {
         let env = Env::default();
         env.mock_all_auths();
-        let contract_id = env.register(OphirPayContract, ());
-        let client = OphirPayContractClient::new(&env, &contract_id);
         let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
         let non_owner = Address::generate(&env);
         let token_asset = Address::generate(&env);
 
-        let _ = client.init(&owner);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         // 1. Test conversion of 1 token with 7 decimals to 10,000,000 stroops
         // Base unit (0 decimals) -> 7 decimals: 1 whole token becomes 10,000,000 stroops
@@ -3485,5 +3537,82 @@ mod tests {
         // Non-owner cannot configure token decimals
         let err_unauth = client.try_set_token_decimals(&non_owner, &token_asset, &6u32);
         assert_eq!(err_unauth, Err(Ok(PaymentError::Unauthorized)));
+    }
+
+    #[test]
+    fn test_propose_upgrade_rejects_pending_and_restarts_after_cancel() {
+        use soroban_sdk::testutils::Events as _;
+        use soroban_sdk::xdr::{ContractEventBody, ScVal};
+        use soroban_sdk::TryFromVal;
+
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let contract_id = env.register(OphirPayContract, (owner.clone(),));
+        let client = OphirPayContractClient::new(&env, &contract_id);
+        let hash_a = soroban_sdk::BytesN::from_array(&env, &[1; 32]);
+        let hash_b = soroban_sdk::BytesN::from_array(&env, &[2; 32]);
+        let now = 1_000_000u64;
+        env.ledger().set_timestamp(now);
+
+        client.propose_upgrade(&owner, &hash_a);
+
+        let mut proposed_event_found = false;
+        for event in env.events().all().events() {
+            let ContractEventBody::V0(ref v0) = event.body;
+            if v0.topics.len() >= 2 {
+                if let (ScVal::Symbol(s0), ScVal::Symbol(s1)) = (&v0.topics[0], &v0.topics[1]) {
+                    if s0.0.as_slice() == b"upgrade" && s1.0.as_slice() == b"proposed" {
+                        let val = soroban_sdk::Val::try_from_val(&env, &v0.data).unwrap();
+                        let (event_hash, event_unlock): (soroban_sdk::BytesN<32>, u64) =
+                            soroban_sdk::TryFromVal::try_from_val(&env, &val).unwrap();
+                        assert_eq!(event_hash, hash_a);
+                        assert_eq!(event_unlock, now + TMLOCK_DELAY);
+                        proposed_event_found = true;
+                    }
+                }
+            }
+        }
+        assert!(
+            proposed_event_found,
+            "upgrade proposed event with hash missing"
+        );
+
+        assert_eq!(
+            client.try_propose_upgrade(&owner, &hash_b),
+            Err(Ok(PaymentError::UpgradeAlreadyPending))
+        );
+
+        env.as_contract(&contract_id, || {
+            let stored: soroban_sdk::BytesN<32> =
+                env.storage().instance().get(&UPGRADE_HASH).unwrap();
+            assert_eq!(stored, hash_a);
+            let unlock: u64 = env.storage().instance().get(&UPGRADE_TIMELOCK).unwrap();
+            assert_eq!(unlock, now + TMLOCK_DELAY);
+        });
+
+        let cancel_at = now + TMLOCK_DELAY / 2;
+        env.ledger().set_timestamp(cancel_at);
+        client.cancel_upgrade(&owner);
+        env.as_contract(&contract_id, || {
+            assert!(!env.storage().instance().has(&UPGRADE_HASH));
+            assert!(!env.storage().instance().has(&UPGRADE_TIMELOCK));
+        });
+
+        client.propose_upgrade(&owner, &hash_b);
+        env.as_contract(&contract_id, || {
+            let stored: soroban_sdk::BytesN<32> =
+                env.storage().instance().get(&UPGRADE_HASH).unwrap();
+            assert_eq!(stored, hash_b);
+            let unlock: u64 = env.storage().instance().get(&UPGRADE_TIMELOCK).unwrap();
+            assert_eq!(unlock, cancel_at + TMLOCK_DELAY);
+        });
+
+        // The original 24h deadline is insufficient; cancellation restarted it.
+        env.ledger().set_timestamp(now + TMLOCK_DELAY + 1);
+        assert_eq!(
+            client.try_execute_upgrade(),
+            Err(Ok(PaymentError::UpgradeTimelockActive))
+        );
     }
 }

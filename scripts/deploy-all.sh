@@ -79,13 +79,39 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 
 cd "$PROJECT_DIR"
-node -e "
+OPHIRPAY_CONTRACT_ID="$OPHIRPAY_CONTRACT_ID" node -e "
 const sdk = require('@stellar/stellar-sdk');
 const fs = require('fs');
 const path = require('path');
 
 const RPC = '$RPC_URL';
 const NETWORK_PASSPHRASE = '$NETWORK';
+const OPHIRPAY_CONTRACT_ID = process.env.OPHIRPAY_CONTRACT_ID || '';
+
+async function invokeContract(server, keypair, contractId, method, args) {
+  const contract = new sdk.Contract(contractId);
+  // Address arguments are encoded explicitly; strings would become scvString.
+  const scArgs = args.map((a) => new sdk.Address(a).toScVal());
+  const account = await server.getAccount(keypair.publicKey());
+  const tx = new sdk.TransactionBuilder(account, {
+    fee: '1000000',
+    networkPassphrase: NETWORK_PASSPHRASE,
+    timebounds: { minTime: 0, maxTime: Math.floor(Date.now() / 1000) + 300 },
+  }).addOperation(contract.call(method, ...scArgs)).build();
+  const prepared = await server.prepareTransaction(tx);
+  prepared.sign(keypair);
+  const result = await server.sendTransaction(prepared);
+  if (result.status === 'ERROR') throw new Error(method + ': ' + JSON.stringify(result));
+  let txResult = await server.getTransaction(result.hash);
+  let attempts = 0;
+  while (txResult.status === 'NOT_FOUND' && attempts < 30) {
+    await new Promise(r => setTimeout(r, 2000));
+    txResult = await server.getTransaction(result.hash);
+    attempts++;
+  }
+  if (txResult.status !== 'SUCCESS') throw new Error(method + ' failed: ' + txResult.status);
+  console.log(method + ' TX: https://stellar.expert/explorer/testnet/tx/' + result.hash);
+}
 
 async function deploy() {
   const server = new sdk.rpc.Server(RPC, { allowHttp: true });
@@ -93,7 +119,7 @@ async function deploy() {
   const pubKey = keypair.publicKey();
 
   // Load Emitter WASM
-  const wasmPath = path.join('$PROJECT_DIR', 'contracts', 'emitter', 'target', 'wasm32v1-none', 'release', 'emitter_contract.wasm');
+  const wasmPath = path.join('$PROJECT_DIR', 'contracts', 'emitter', 'target', 'wasm32v1-none', 'release', 'ophirpay_emitter.wasm');
   const wasmBuffer = fs.readFileSync(wasmPath);
   console.log('WASM size: ' + wasmBuffer.length + ' bytes');
 
@@ -137,7 +163,7 @@ async function deploy() {
 
   // Create contract
   const sourceAccount2 = await server.getAccount(pubKey);
-  const createHostFn = sdk.xdr.HostFunction.hostFunctionTypeCreateContract({
+  const createHostFn = sdk.xdr.HostFunction.hostFunctionTypeCreateContractV2({
     contractIdPreimage: sdk.xdr.ContractIdPreimage.contractIdPreimageFromAddress(
       new sdk.xdr.ContractIdPreimageFromAddress({
         address: sdk.xdr.ScAddress.scAddressTypeAccount(sdk.StrKey.decodeEd25519PublicKey(pubKey)),
@@ -145,6 +171,7 @@ async function deploy() {
       })
     ),
     executable: sdk.xdr.ContractExecutable.contractExecutableWasm(wasmHash),
+    constructorArgs: [new sdk.Address(pubKey).toScVal()],
   });
 
   const createOp = sdk.Operation.invokeHostFunction({ func: createHostFn, auth: [] });
@@ -191,9 +218,16 @@ async function deploy() {
 
   // Link Emitter to OphirPay (cross-contract orchestration)
   console.log('');
-  console.log('🔗 To link Emitter to OphirPay:');
-  console.log('   Call set_emitter on the OphirPay contract with the Emitter contract ID');
-  console.log('   Then emergency_pause_all / emergency_unpause_all will control both.');
+  if (OPHIRPAY_CONTRACT_ID) {
+    console.log('🔗 Linking Emitter and OphirPay...');
+    await invokeContract(server, keypair, OPHIRPAY_CONTRACT_ID, 'set_emitter', [pubKey, contractId]);
+    await invokeContract(server, keypair, contractId, 'set_allowed_source', [pubKey, OPHIRPAY_CONTRACT_ID]);
+    console.log('✅ Contracts linked: set_emitter + set_allowed_source');
+    console.log('   emergency_pause_all / emergency_unpause_all will control both.');
+  } else {
+    console.log('⚠️  OphirPay contract ID missing — skipping automatic linking.');
+    console.log('   Call set_emitter on OphirPay and set_allowed_source on the Emitter.');
+  }
 }
 
 deploy().catch(err => {
@@ -211,7 +245,7 @@ echo "Contract IDs saved to .env.contract"
 echo ""
 echo "Next steps:"
 echo "  1. Copy .env.contract values to .env.local"
-echo "  2. Call init(owner) on both contracts"
-echo "  3. Call set_emitter(emitter_address) on OphirPay"
-echo "  4. Verify at https://stellar.expert/explorer/testnet"
+echo "  2. Constructor initialization already set the owner on both contracts"
+echo "  3. Contracts are linked during deployment (set_emitter + set_allowed_source)"
+echo "  4. Verify get_owner / get_allowed_source and check https://stellar.expert/explorer/testnet"
 echo ""

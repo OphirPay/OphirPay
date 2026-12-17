@@ -38,7 +38,7 @@ export const GET = withMetrics("GET /api/batches/[id]", withRequestLogging(async
 
     const items = batch.payments.map((p) => ({
       id: p.id,
-      amount: Number(p.amount),
+      amount: p.amount.toString(),
       assetCode: p.assetCode,
       status: toBatchItemStatus(p.status),
       memo: p.memo || undefined,

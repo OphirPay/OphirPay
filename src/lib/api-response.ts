@@ -260,6 +260,12 @@ export function unsupportedMediaTypeError(
   return errorResponse(ERROR_CODES.UNSUPPORTED_MEDIA_TYPE, message, 415);
 }
 
+export function notImplementedError(
+  message = "This endpoint is not implemented"
+) {
+  return errorResponse(ERROR_CODES.NOT_IMPLEMENTED, message, 501);
+}
+
 /**
  * Guard that verifies the incoming request carries a JSON Content-Type.
  *

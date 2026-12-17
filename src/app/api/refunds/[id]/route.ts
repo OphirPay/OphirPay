@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { invalidateCache } from "@/lib/api-cache";
 import {
-  badRequestError,
+  conflictError,
   handleApiError,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -35,15 +36,39 @@ export const PATCH = withMetrics("PATCH /api/refunds/[id]", withRequestLogging(a
     const parsed = await validateBody(request, updateRefundStatusSchema);
     if (!parsed.success) return parsed.response;
 
-    // Scoped update — only the owner can change their own refund row
-    const result = await prisma.refund.updateMany({
+    // Scoped lookup — only the owner can change their own refund row
+    const existing = await prisma.refund.findFirst({
       where: { id, userId: auth.userId },
+      select: { status: true, resolvedAt: true },
+    });
+    if (!existing) return notFoundError("Refund");
+
+    // Enforce legal lifecycle transitions (#2324)
+    const allowedTransitions: Record<string, readonly string[]> = {
+      REQUESTED: ["APPROVED", "REJECTED"],
+      APPROVED: ["PROCESSED"],
+    };
+    const currentStatus = existing.status;
+    const nextStatus = parsed.data.status;
+    if (!(allowedTransitions[currentStatus] ?? []).includes(nextStatus)) {
+      return conflictError(
+        `Cannot transition refund from ${currentStatus} to ${nextStatus}.`,
+      );
+    }
+
+    // Guarded update — the expected current status prevents concurrent races
+    const result = await prisma.refund.updateMany({
+      where: { id, userId: auth.userId, status: currentStatus },
       data: {
-        status: parsed.data.status,
-        resolvedAt: new Date(),
+        status: nextStatus,
+        ...(nextStatus === "REJECTED" || nextStatus === "PROCESSED"
+          ? { resolvedAt: existing.resolvedAt ?? new Date() }
+          : {}),
       },
     });
-    if (result.count === 0) return badRequestError("Refund not found");
+    if (result.count === 0) {
+      return conflictError("Refund status changed concurrently. Please retry.");
+    }
 
     // Persisted audit trail entry for the lifecycle transition (issue #365).
     await prisma.auditLog.create({

@@ -123,6 +123,10 @@ describe("API Routes: Recurring & Refunds", () => {
         const res = await postRecurring(
           new Request("http://localhost/api/recurring", {
             method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Idempotency-Key": `recurrence-${freq}-key`,
+            },
             body: JSON.stringify({
               name: `${freq} Sub`,
               frequency: freq,

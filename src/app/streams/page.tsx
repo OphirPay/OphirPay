@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -167,12 +168,13 @@ export default function StreamsPage() {
           {error?.message || "Unable to load payment streams from the Stellar network."}
         </div>
       ) : streams.length === 0 ? (
-        <Card className="p-8 text-center">
-          <h2 className="font-semibold text-gray-900 dark:text-white">No payment streams yet</h2>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            Create a stream to see its vesting progress and claimable balance here.
-          </p>
-        </Card>
+        <EmptyState
+          icon="stream"
+          title="No payment streams yet"
+          description="Create a stream to see its vesting progress and claimable balance here."
+          actionLabel="Create stream"
+          onAction={() => setShowCreate(true)}
+        />
       ) : (
         <div
           ref={tbodyRef}

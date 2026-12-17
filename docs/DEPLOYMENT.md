@@ -778,37 +778,36 @@ No action needed — just use the defaults.
 cd contracts/ophirpay && cargo build --target wasm32v1-none --release
 cd ../emitter && cargo build --target wasm32v1-none --release
 
-# 2. Deploy emitter
+# 2. Deploy emitter (constructor sets owner atomically)
 stellar contract deploy \
   --wasm target/wasm32v1-none/release/ophirpay_emitter.wasm \
   --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
-  --network-passphrase "Test SDF Network ; September 2015"
-# Save the returned contract ID
-
-# 3. Init emitter
-stellar contract invoke --id <EMITTER_ID> --source-account <SECRET_KEY> \
-  --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- init --owner <OWNER_PUBLIC_KEY>
+  -- --owner <OWNER_PUBLIC_KEY>
+# Save the returned contract ID as <EMITTER_ID>
 
-# 4. Deploy main contract
+# 3. Deploy main contract (constructor sets owner atomically)
 stellar contract deploy \
   --wasm ../ophirpay/target/wasm32v1-none/release/ophirpay_contract.wasm \
   --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
-  --network-passphrase "Test SDF Network ; September 2015"
+  --network-passphrase "Test SDF Network ; September 2015" \
+  -- --owner <OWNER_PUBLIC_KEY>
+# Save the returned contract ID as <OPHIRPAY_ID>
 
-# 5. Init main contract + point at emitter
+# 4. Link contracts: point OphirPay at the emitter and allow-list OphirPay as
+#    the emitter's event source (setting the allowed source is required in
+#    production; until set, only the owner may emit).
 stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- init --owner <OWNER_PUBLIC_KEY>
+  -- set_emitter --caller <OWNER_PUBLIC_KEY> --emitter <EMITTER_ID>
 
-stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
+stellar contract invoke --id <EMITTER_ID> --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- set_emitter --emitter <EMITTER_ID>
+  -- set_allowed_source --caller <OWNER_PUBLIC_KEY> --source <OPHIRPAY_ID>
 ```
 
 Or use the automated script:

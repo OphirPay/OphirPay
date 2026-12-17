@@ -430,7 +430,7 @@ OphirPayContract.emergency_pause_all() / emergency_unpause_all()
 
 | Function                                                         | Access              | Description                                                                                      |
 | ---------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
-| `init(owner)`                                                    | Admin               | Initialize contract with owner address                                                           |
+| `__constructor(owner)`                                           | Deploy              | Set owner atomically at deployment (legacy `init` kept for compatibility)                        |
 | `record_payment(payer, payee, amount, asset, tx_hash, metadata)` | Payer-authenticated | Store payment + publish native Soroban event; deduplicate identical retries by payer + `tx_hash` |
 | `cancel_payment(id)`                                             | Public              | Cancel a recorded payment                                                                        |
 | `propose_payment(...)`                                           | Multisig            | Propose a multisig payment request                                                               |
@@ -473,17 +473,17 @@ OphirPayContract.emergency_pause_all() / emergency_unpause_all()
 | **Explorer**    | [View on Stellar Expert](https://stellar.expert/explorer/testnet/contract/CDAVU2XJ7C2Y52GRJZKRG3HDI7AJ2K2FHAFH5FPDTSUQAV7XNBQNNVAN) |
 | **Mainnet ID**  | _Pending deployment_ — see [docs/deployment-mainnet.md](docs/deployment-mainnet.md)                                                 |
 
-| Function                                               | Access | Description                                                              |
-| ------------------------------------------------------ | ------ | ------------------------------------------------------------------------ |
-| `init(owner)`                                          | Admin  | Initialize emitter                                                       |
-| `emit_payment(emitter, payer, payee, amount, tx_hash)` | Public | Store a PaymentEvent record                                              |
-| `get_event(event_id)`                                  | Read   | Retrieve event by ID                                                     |
-| `get_event_count()`                                    | Read   | Total events emitted                                                     |
-| `get_owner()`                                          | Read   | Query emitter owner                                                      |
-| `pause()` / `unpause()`                                | Admin  | Circuit breaker                                                          |
-| `set_allowed_source(source)`                           | Admin  | Allow-list the orchestrator contract that may emit events (MEDIUM-3 fix) |
-| `get_allowed_source()`                                 | Read   | Query the allow-listed source (if set)                                   |
-| `propose_upgrade(...)` / `execute_upgrade()`           | Admin  | Timelocked upgrades                                                      |
+| Function                                               | Access | Description                                                                           |
+| ------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------- |
+| `__constructor(owner)`                                 | Deploy | Set emitter owner atomically at deployment (legacy `init` returns AlreadyInitialized) |
+| `emit_payment(emitter, payer, payee, amount, tx_hash)` | Public | Store a PaymentEvent record                                                           |
+| `get_event(event_id)`                                  | Read   | Retrieve event by ID                                                                  |
+| `get_event_count()`                                    | Read   | Total events emitted                                                                  |
+| `get_owner()`                                          | Read   | Query emitter owner                                                                   |
+| `pause()` / `unpause()`                                | Admin  | Circuit breaker                                                                       |
+| `set_allowed_source(source)`                           | Admin  | Allow-list the orchestrator contract that may emit events (MEDIUM-3 fix)              |
+| `get_allowed_source()`                                 | Read   | Query the allow-listed source (if set)                                                |
+| `propose_upgrade(...)` / `execute_upgrade()`           | Admin  | Timelocked upgrades                                                                   |
 
 ### 🔨 Building & Deploying
 
@@ -502,35 +502,37 @@ cd contracts/emitter && cargo build --target wasm32v1-none --release
 <summary><strong>Manual deployment (4 steps)</strong></summary>
 
 ```bash
-# 1. Deploy emitter
+# 1. Deploy emitter (constructor sets owner atomically)
 stellar contract deploy \
   --wasm contracts/emitter/target/wasm32v1-none/release/ophirpay_emitter.wasm \
   --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
-  --network-passphrase "Test SDF Network ; September 2015"
-
-# 2. Init emitter
-stellar contract invoke --id <EMITTER_ID> --source-account <SECRET_KEY> \
-  --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- init --owner <OWNER_PUBLIC_KEY>
+  -- --owner <OWNER_PUBLIC_KEY>
 
-# 3. Deploy main contract
+# 2. Deploy main contract (constructor sets owner atomically)
 stellar contract deploy \
   --wasm contracts/ophirpay/target/wasm32v1-none/release/ophirpay_contract.wasm \
   --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
-  --network-passphrase "Test SDF Network ; September 2015"
+  --network-passphrase "Test SDF Network ; September 2015" \
+  -- --owner <OWNER_PUBLIC_KEY>
 
-# 4. Init main contract + point at emitter
+# 3. Link contracts (constructor already initialized ownership)
 stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- init --owner <OWNER_PUBLIC_KEY>
+  -- set_emitter --caller <OWNER_PUBLIC_KEY> --emitter <EMITTER_ID>
+stellar contract invoke --id <EMITTER_ID> --source-account <SECRET_KEY> \
+  --rpc-url "https://soroban-testnet.stellar.org:443" \
+  --network-passphrase "Test SDF Network ; September 2015" \
+  -- set_allowed_source --caller <OWNER_PUBLIC_KEY> --source <OPHIRPAY_ID>
+
+# 4. Verify owner
 stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
   --rpc-url "https://soroban-testnet.stellar.org:443" \
   --network-passphrase "Test SDF Network ; September 2015" \
-  -- set_emitter --emitter <EMITTER_ID>
+  --send no -- get_owner
 ```
 
 </details>
@@ -542,7 +544,7 @@ stellar contract invoke --id <OPHIRPAY_ID> --source-account <SECRET_KEY> \
 ./scripts/deploy-workflow.sh <SECRET_KEY> <OWNER_PUBLIC_KEY> <EMITTER_CONTRACT_ID>
 ```
 
-Automatically builds WASM, uploads, deploys, initializes, and verifies both contracts.
+Automatically builds WASM, uploads, deploys with constructor owner, links the emitter/allow-listed source, and verifies both contracts.
 
 For Stellar Mainnet, set `NETWORK_MODE=PUBLIC` (see [docs/deployment-mainnet.md](docs/deployment-mainnet.md)):
 

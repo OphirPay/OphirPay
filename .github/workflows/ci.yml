@@ -78,6 +78,11 @@ jobs:
         # request/response maps (api-types.generated.d.ts). A spec edit that is
         # not regenerated can therefore never merge.
         run: npm run generate:sdk -- --check
+      - name: Verify generated contract error catalogs and docs/ERRORS.md (issue #2330)
+        # Mirrors generate:sdk --check: regenerates from errors.rs and fails if
+        # contract-errors.ts, types/errors.ts, or the generated error table in
+        # docs/ERRORS.md drifted from the Rust enum.
+        run: npx tsx scripts/regenerate-errors.ts --check
 
   # ══════════════════════════════════════════════════════════════
   # 3. UNIT TESTS — Vitest (3000+ frontend tests)
@@ -201,7 +206,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.91.0
+      - uses: dtolnay/rust-toolchain@62b06d8e4ae0728df1020d4e7e75e9a881fca394 # 1.91.0
         with:
           targets: wasm32v1-none
           components: rustfmt, clippy

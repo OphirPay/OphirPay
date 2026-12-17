@@ -480,8 +480,9 @@ model PaymentRequest {
   /// Owner of this request (see User).
   user          User     @relation(fields: [userId], references: [id])
 
-  /// Speeds up "all requests for a user".
-  @@index([userId])
+  /// Serves per-user payment-request lists ordered by createdAt DESC (and
+  /// plain userId lookups, since userId is the leading column).
+  @@index([userId, createdAt(sort: Desc)])
   /// Supports the scheduled due-date expiry sweep.
   @@index([status, dueDate])
 }
@@ -596,6 +597,12 @@ enum DeliveryStatus {
 /// Ledger row mirroring an on-chain refund request (request_refund). Kept in
 /// sync with the Soroban contract via onChainId so the UI can map the DB row
 /// to the contract record for approve/process.
+///
+/// Status lifecycle (enforced by PATCH /api/refunds/[id]):
+///   REQUESTED → APPROVED | REJECTED
+///   APPROVED  → PROCESSED
+/// Any other transition is illegal and rejected with 409. `resolvedAt` is set
+/// only when entering a terminal state (REJECTED or PROCESSED).
 model Refund {
   /// Primary key — CUID generated at insert time.
   id          String       @id @default(cuid())
@@ -635,8 +642,9 @@ model Refund {
   /// Payment being refunded (see Payment).
   payment     Payment?     @relation(fields: [paymentId], references: [id])
 
-  /// Speeds up "all refunds for a user".
-  @@index([userId])
+  /// Backs the refund list queries: `where: { userId }, orderBy: { requestedAt: "desc" }`.
+  /// Replaces the single-column `userId` index (this one serves the same lookups).
+  @@index([userId, requestedAt(sort: Desc)])
   /// Speeds up status-filtered refund lists.
   @@index([status])
   /// Speeds up "all refunds for a payment".
@@ -677,6 +685,9 @@ model AuditLog {
 }
 
 /// Lifecycle of a Refund row, mirroring the on-chain refund state machine.
+/// Allowed transitions: REQUESTED → APPROVED | REJECTED, APPROVED → PROCESSED.
+/// REJECTED and PROCESSED are terminal; `resolvedAt` is set only when entering
+/// one of them.
 enum RefundStatus {
   /// Requested on-chain; awaiting approval.
   REQUESTED
@@ -788,6 +799,21 @@ model ApiKeyRequestLog {
 
 // ── Payment Status Sync (Horizon reconciliation job) ─────────
 
+/// How a PaymentSyncRun was started.
+enum SyncTrigger {
+  /// Scheduled invocation.
+  cron
+  /// On-demand invocation from the admin view.
+  admin
+}
+
+/// Lifecycle of a PaymentSyncRun.
+enum SyncRunStatus {
+  running
+  success
+  error
+}
+
 /// Ledger row recording a single run of the periodic job that reconciles
 /// submitted payments against their on-chain Horizon outcome. Persisting the
 /// run lets the admin view surface job results and history, and lets the job
@@ -795,10 +821,10 @@ model ApiKeyRequestLog {
 model PaymentSyncRun {
   /// Primary key — CUID generated at insert time.
   id           String   @id @default(cuid())
-  /// How the run was triggered: "cron" (scheduled) or "admin" (on demand).
-  trigger      String
-  /// Run lifecycle: "running" | "success" | "error".
-  status       String
+  /// How the run was triggered (see SyncTrigger enum).
+  trigger      SyncTrigger
+  /// Run lifecycle (see SyncRunStatus enum).
+  status       SyncRunStatus
   /// Payments in SUBMITTED state with a tx hash (eligible for reconciliation).
   scanned      Int      @default(0)
   /// Successful on-chain → payment marked CONFIRMED.
@@ -826,6 +852,13 @@ model PaymentSyncRun {
 
 // ── Cron Execution Logs ───────────────────────────────────────
 
+/// Outcome of a scheduled payment cron run.
+enum CronRunStatus {
+  SUCCESS
+  FAILED
+  PARTIAL
+}
+
 /// Ephemeral log of a single scheduled payment cron run (issue #1420).
 /// Records execution stats and is automatically pruned after the 90-day retention window.
 model CronExecutionLog {
@@ -845,8 +878,8 @@ model CronExecutionLog {
   skipped       Int       @default(0)
   /// JSON string or text summary of results.
   details       String?
-  /// Status of the run: "SUCCESS" | "FAILED" | "PARTIAL".
-  status        String    @default("SUCCESS")
+  /// Status of the run (see CronRunStatus enum).
+  status        CronRunStatus @default(SUCCESS)
   /// Error message if the entire run threw.
   errorMessage  String?
   /// When the cron run started.

@@ -3,6 +3,7 @@
 import { logger } from "@/lib/logger";
 import { incCircuitBreakerTrips } from "@/lib/metrics-counters";
 import { getFailoverProbeTimeoutMs } from "@/lib/timeout";
+import { Networks } from "@stellar/stellar-sdk";
 
 /**
  * Soroban RPC Circuit Breaker & Health Probe Fallback (issue #1421).
@@ -26,10 +27,87 @@ export const DEFAULT_PRIMARY_RPC =
   process.env.NEXT_PUBLIC_STELLAR_RPC_URL ||
   "https://soroban-testnet.stellar.org:443";
 
-export const DEFAULT_SECONDARY_RPCS = [
-  "https://rpc-futurenet.stellar.org:443",
-  "https://soroban.stellar.org:443",
+export const TESTNET_FALLBACK_RPCS = [
+  "https://soroban-testnet.stellar.org:443",
+  "https://rpc-testnet.stellar.org:443",
 ];
+
+export const MAINNET_FALLBACK_RPCS = [
+  "https://soroban.stellar.org:443",
+  "https://rpc-mainnet.stellar.org:443",
+];
+
+/**
+ * Resolves the network passphrase for a given RPC URL based on the configured
+ * network. Used to validate that fallbacks stay on the same network as the primary.
+ */
+export function getNetworkPassphraseForUrl(url: string): string {
+  const configured = (process.env.NEXT_PUBLIC_STELLAR_NETWORK || "").toLowerCase();
+  const lower = url.toLowerCase();
+
+  if (lower.includes("testnet")) return Networks.TESTNET;
+  if (lower.includes("futurenet")) return Networks.FUTURENET;
+  if (lower.includes("mainnet") || lower.includes("soroban.stellar.org")) {
+    return Networks.PUBLIC;
+  }
+
+  if (configured === "public" || configured === "mainnet") return Networks.PUBLIC;
+  if (configured === "futurenet") return Networks.FUTURENET;
+  return Networks.TESTNET;
+}
+
+/**
+ * Builds the default fallback list for the configured network.
+ * Testnet primary → testnet-only fallbacks; PUBLIC primary → mainnet-only fallbacks.
+ */
+export function getDefaultSecondaryRpcs(primary: string = DEFAULT_PRIMARY_RPC): string[] {
+  const primaryPassphrase = getNetworkPassphraseForUrl(primary);
+  const candidates =
+    primaryPassphrase === Networks.PUBLIC ? MAINNET_FALLBACK_RPCS : TESTNET_FALLBACK_RPCS;
+
+  return candidates.filter((url) => url !== primary);
+}
+
+/**
+ * Parses the comma-separated `STELLAR_RPC_FALLBACK_URLS` env override, if set.
+ */
+export function getEnvFallbackRpcs(): string[] | null {
+  const raw = process.env.STELLAR_RPC_FALLBACK_URLS;
+  if (!raw || !raw.trim()) return null;
+  const urls = raw
+    .split(",")
+    .map((u) => u.trim())
+    .filter((u) => u.length > 0);
+  return urls.length > 0 ? urls : null;
+}
+
+/**
+ * Filters fallbacks to those on the same network as the primary, logging and
+ * dropping any mismatches.
+ */
+export function filterSameNetworkFallbacks(primary: string, fallbacks: string[]): string[] {
+  const primaryPassphrase = getNetworkPassphraseForUrl(primary);
+  const valid: string[] = [];
+
+  for (const url of fallbacks) {
+    if (url === primary) continue;
+    const passphrase = getNetworkPassphraseForUrl(url);
+    if (passphrase !== primaryPassphrase) {
+      logger.warn("Dropping RPC fallback on a different network than the primary", {
+        fallback: url,
+        fallbackNetwork: passphrase,
+        primary,
+        primaryNetwork: primaryPassphrase,
+      });
+      continue;
+    }
+    valid.push(url);
+  }
+
+  return valid;
+}
+
+export const DEFAULT_SECONDARY_RPCS = getDefaultSecondaryRpcs();
 
 export interface CircuitBreakerSnapshot {
   state: CircuitBreakerState;
@@ -60,10 +138,14 @@ export class RpcCircuitBreaker {
 
   constructor(
     primary: string = DEFAULT_PRIMARY_RPC,
-    secondaries: string[] = DEFAULT_SECONDARY_RPCS
+    secondaries?: string[]
   ) {
     this.primaryEndpoint = primary;
-    this.secondaryEndpoints = secondaries.length > 0 ? secondaries : [primary];
+
+    const configured = secondaries ?? getEnvFallbackRpcs() ?? getDefaultSecondaryRpcs(primary);
+    const validated = filterSameNetworkFallbacks(primary, configured);
+
+    this.secondaryEndpoints = validated.length > 0 ? validated : [primary];
     this.activeEndpoint = primary;
   }
 

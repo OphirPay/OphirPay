@@ -7,11 +7,12 @@
  * command to run.
  */
 
-import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import ts from "typescript";
+import { describe, expect, it } from "vitest";
 
 const SCRIPT = join(process.cwd(), "scripts", "generate-api-client.mjs");
 const CLIENT_DIR = join(process.cwd(), "packages", "ophirpay-client");

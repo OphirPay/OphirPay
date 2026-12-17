@@ -883,8 +883,11 @@ export default function NewBatchPage() {
           <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
             Total ({recipients.length} recipient{recipients.length !== 1 ? "s" : ""})
           </span>
-          <span className="text-lg font-bold font-mono text-gray-900 dark:text-white">
-            {formatAmount(totalAmount, "XLM")}
+          <span
+            data-testid="batch-total"
+            className="text-lg font-bold font-mono text-gray-900 dark:text-white"
+          >
+            {formatXlmAmount(totalAmount)} XLM
           </span>
         </div>
 
@@ -1035,7 +1038,7 @@ function RecipientRow({
 
         <div className="relative">
           <input
-            type="number"
+            type="text"
             inputMode="decimal"
             value={recipient.amount}
             onChange={(e) =>
@@ -1043,8 +1046,6 @@ function RecipientRow({
             }
             disabled={disabled}
             placeholder="0.00"
-            step="0.0000001"
-            min="0.0000001"
             className="w-full px-3 py-2.5 pr-14 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-ophir-500 focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-medium">

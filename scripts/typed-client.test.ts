@@ -9,21 +9,23 @@
  * against the same server to assert its exit codes.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import crypto from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import crypto from "node:crypto";
+import { promisify } from "node:util";
+
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import {
+  canonicalizeWebhookBody,
+  isProblemDetails,
   OphirPayClient,
   OphirPayError,
-  isProblemDetails,
   verifyWebhookSignature,
-  canonicalizeWebhookBody,
   webhookSignedInput,
 } from "../packages/ophirpay-client/index.js";
 
@@ -133,7 +135,6 @@ beforeAll(async () => {
       if (req.method === "POST" && url === "/api/batches") {
         const input = parsed as { recipients?: Array<{ address: string }> };
         const recipients = input?.recipients ?? [];
-        const hasReject = recipients.some((r) => r.address === "GREJECT");
         return send(res, 201, {
           success: true,
           data: {

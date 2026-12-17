@@ -1,17 +1,26 @@
 // SPDX-License-Identifier: MIT
 
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
+
 import {
-  parseArgs,
-  parseRawGitLog,
   extractGitHubHandle,
   extractPrNumber,
-  parseConventionalCommit,
-  groupCommits,
   formatChangelogItem,
   generateChangelogMarkdown,
+  groupCommits,
+  parseArgs,
+  parseConventionalCommit,
   updateChangelogContent,
 } from "./generate-changelog.mjs";
+
+type ParsedCommit = {
+  type: string;
+  scope: string;
+  description: string;
+  prNumber: string | null;
+  authorHandle: string;
+  isBreaking: boolean;
+};
 
 describe("generate-changelog script", () => {
   describe("parseArgs", () => {
@@ -99,7 +108,7 @@ describe("generate-changelog script", () => {
         body: "Detailed description",
       };
 
-      const parsed = parseConventionalCommit(commit) as any;
+      const parsed = parseConventionalCommit(commit) as ParsedCommit | null;
       expect(parsed).not.toBeNull();
       expect(parsed?.type).toBe("feat");
       expect(parsed?.scope).toBe("streams");
@@ -120,7 +129,7 @@ describe("generate-changelog script", () => {
         body: "",
       };
 
-      const parsed = parseConventionalCommit(commit) as any;
+      const parsed = parseConventionalCommit(commit) as ParsedCommit | null;
       expect(parsed).not.toBeNull();
       expect(parsed?.isBreaking).toBe(true);
     });
@@ -136,7 +145,7 @@ describe("generate-changelog script", () => {
         body: "BREAKING CHANGE: response format changed to RFC 9457",
       };
 
-      const parsed = parseConventionalCommit(commit) as any;
+      const parsed = parseConventionalCommit(commit) as ParsedCommit | null;
       expect(parsed).not.toBeNull();
       expect(parsed?.isBreaking).toBe(true);
     });
@@ -183,7 +192,7 @@ describe("generate-changelog script", () => {
         },
       ];
 
-      const grouped = groupCommits(commits as any);
+      const grouped = groupCommits(commits);
       expect(grouped.breaking).toHaveLength(1);
       expect(grouped.added).toHaveLength(1);
       expect(grouped.security).toHaveLength(1);

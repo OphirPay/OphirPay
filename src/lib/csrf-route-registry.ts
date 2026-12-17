@@ -87,9 +87,6 @@ export const MUTATING_ROUTES: CsrfRouteEntry[] = [
   { method: "POST", path: "/api/fee-config", routeFile: "fee-config/route.ts", description: "Authorize a protocol fee-config change (sudo step-up)" },
   { method: "POST", path: "/api/rbac", routeFile: "rbac/route.ts", description: "Authorize a role grant/revoke (sudo step-up)" },
 
-  // Settings
-  { method: "POST", path: "/api/settings", routeFile: "settings/route.ts", description: "Update application and custom RPC settings" },
-
   // Contacts
   { method: "POST", path: "/api/contacts", routeFile: "contacts/route.ts", description: "Create contact" },
 

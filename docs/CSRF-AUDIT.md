@@ -91,7 +91,22 @@ They still call `verifyCsrf()` as defence in depth.
 > receiver route to list. If one is ever added it must be allowlisted here with
 > a reason (signature verification) rather than left to drift.
 
-**Total:** **40** mutating handlers — 37 protected + 3 allowlisted.
+## Unimplemented Handlers (no CSRF required)
+
+Handlers that always return `501 Not Implemented` perform no state changes and
+are registered separately in `UNIMPLEMENTED_ROUTES`
+(`src/lib/unimplemented-routes.ts`). They are intentionally omitted from
+`MUTATING_ROUTES`, `CSRF_EXEMPT_ROUTES`, and `docs/openapi.yaml` so clients are
+not told they can persist data.
+
+| Route           | Method | CSRF | Reason                                                                |
+| --------------- | ------ | ---- | --------------------------------------------------------------------- |
+| `/api/settings` | POST   | —    | Always returns 501; per-user settings persistence is not implemented. |
+
+**Subtotal:** 1 unimplemented stub, no state mutation.
+
+**Total:** **40** mutating handlers — 37 protected + 3 allowlisted, plus 1
+unimplemented 501 stub.
 
 ## Enforcement
 

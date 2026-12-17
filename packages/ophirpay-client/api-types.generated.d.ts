@@ -545,9 +545,6 @@ export interface ApiRequestBodies {
       scheduledAt: string;
     };
   postApiScheduledRun: undefined;
-  postApiSettings: {
-      rpcUrl?: string;
-    };
   postApiStreams: {
       payee: string;
       amount: number;
@@ -1138,14 +1135,6 @@ export interface ApiResponseBodies {
     "401": ErrorResponse;
     "503": unknown;
   };
-  postApiSettings: {
-    "200": {
-      success?: boolean;
-      data?: Record<string, unknown>;
-    };
-    "400": ErrorResponse;
-    "401": ErrorResponse;
-  };
   postApiStreams: {
     "201": unknown;
     "400": ErrorResponse;
@@ -1325,7 +1314,6 @@ export interface ApiPathParams {
   };
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: Record<string, never>;
   postApiWebhooks: Record<string, never>;
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: {
@@ -1537,7 +1525,6 @@ export interface ApiQueryParams {
   postApiRequestsIdRemind: Record<string, never>;
   postApiScheduled: Record<string, never>;
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: Record<string, never>;
   postApiWebhooks: Record<string, never>;
   postApiWebhooksIdDeliveriesDeliveryIdRedeliver: Record<string, never>;
@@ -1661,7 +1648,6 @@ export interface ApiHeaderParams {
     "Idempotency-Key": string;
   };
   postApiScheduledRun: Record<string, never>;
-  postApiSettings: Record<string, never>;
   postApiStreams: {
     "Idempotency-Key": string;
   };

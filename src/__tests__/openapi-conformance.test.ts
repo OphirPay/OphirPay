@@ -16,6 +16,8 @@ import { join, sep } from "node:path";
 import { load } from "js-yaml";
 import { beforeAll,describe, expect, it } from "vitest";
 
+import { UNIMPLEMENTED_ROUTES } from "@/lib/unimplemented-routes";
+
 const SPEC_PATH = join(process.cwd(), "docs", "openapi.yaml");
 const API_DIR = join(process.cwd(), "src", "app", "api");
 
@@ -233,6 +235,9 @@ describe("OpenAPI schema-conformance", () => {
   });
 
   it("documents every implemented route handler in the spec (code → spec)", () => {
+    const unimplemented = new Set(
+      UNIMPLEMENTED_ROUTES.map((entry) => `${entry.method} ${entry.path}`)
+    );
     const failures: string[] = [];
     for (const rel of listRouteFiles()) {
       const specPath = specPathForRouteFile(rel);
@@ -249,12 +254,31 @@ describe("OpenAPI schema-conformance", () => {
       for (const handler of handlers) {
         // OPTIONS/HEAD are framework-automated; only data methods are documented.
         if (!["OPTIONS", "HEAD"].includes(handler)) {
-          if (pathItem[handler.toLowerCase()] === undefined) {
-            failures.push(
-              `${handler} ${specPath} is implemented but missing from docs/openapi.yaml`
-            );
+          if (
+            unimplemented.has(`${handler} ${specPath}`) ||
+            pathItem[handler.toLowerCase()] !== undefined
+          ) {
+            continue;
           }
+          failures.push(
+            `${handler} ${specPath} is implemented but missing from docs/openapi.yaml`
+          );
         }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it("does not document intentionally unimplemented operations", () => {
+    const failures: string[] = [];
+    for (const entry of UNIMPLEMENTED_ROUTES) {
+      const pathItem = spec.paths?.[entry.path] as
+        | Record<string, unknown>
+        | undefined;
+      if (pathItem?.[entry.method.toLowerCase()] !== undefined) {
+        failures.push(
+          `${entry.method} ${entry.path} is registered as unimplemented but documented in docs/openapi.yaml`
+        );
       }
     }
     expect(failures).toEqual([]);

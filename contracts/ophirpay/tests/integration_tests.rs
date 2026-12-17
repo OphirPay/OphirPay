@@ -3,7 +3,7 @@
 
 use ophirpay_contract::{
     AssetFeeTotal, BatchCreateResult, MultiAssetPayment, OphirPayContract, OphirPayContractClient,
-    Payment, PaymentError, RefundReasonCode, RefundStatus,
+    Payment, PaymentError, RefundReasonCode, RefundStatus, TimelockAction,
 };
 use ophirpay_emitter::{EmitterError, PaymentEventEmitter, PaymentEventEmitterClient};
 use soroban_sdk::testutils::{Address as _, Ledger as _};
@@ -72,6 +72,28 @@ fn fee_for(fees: &Vec<AssetFeeTotal>, asset: &Address) -> i128 {
         }
     }
     0
+}
+
+fn has_audit_event(env: &Env, action: &str) -> bool {
+    use soroban_sdk::testutils::Events as _;
+    use soroban_sdk::xdr::{ContractEventBody, ScVal};
+
+    let events = env.events().all();
+    for event in events.events() {
+        let ContractEventBody::V0(ref v0) = event.body;
+        if v0.topics.len() >= 2 {
+            if let (ScVal::Symbol(topic), ScVal::Symbol(action_topic)) =
+                (&v0.topics[0], &v0.topics[1])
+            {
+                if topic.0.as_slice() == b"audit"
+                    && action_topic.0.as_slice() == action.as_bytes()
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1519,6 +1541,85 @@ fn test_admin_fee_config_is_timelocked_and_dispatched() {
     let config = fix.client.get_fee_config().expect("fee config applied");
     assert_eq!(config.payment_fee_bps, 42);
     assert!(fix.client.get_timelocked_action(&1).executed);
+}
+
+#[test]
+fn test_set_token_decimals_audited_when_timelock_disabled() {
+    let fix = TestFixture::new();
+    let asset = Address::generate(&fix.env);
+    let before = fix.client.get_audit_log_count();
+
+    fix.client.set_token_decimals(&fix.owner, &asset, &18u32);
+    assert!(has_audit_event(&fix.env, "token_decimals_set"));
+
+    assert_eq!(fix.client.get_token_decimals(&asset), 18);
+    assert_eq!(fix.client.get_timelock_count(), 0);
+    assert_eq!(fix.client.get_audit_log_count(), before + 1);
+
+    let entry = fix.client.get_audit_entry(&(before + 1));
+    assert_eq!(
+        entry.action,
+        String::from_str(&fix.env, "token_decimals_set")
+    );
+    assert_eq!(entry.actor, fix.owner);
+    assert_eq!(entry.target_id, 0);
+}
+
+#[test]
+fn test_set_token_decimals_is_timelocked_and_audited_after_delay() {
+    let fix = TestFixture::new();
+    fix.client.set_timelock_enabled(&fix.owner, &true);
+    let asset = Address::generate(&fix.env);
+    let now = fix.env.ledger().timestamp();
+
+    fix.client.set_token_decimals(&fix.owner, &asset, &18u32);
+    assert!(!has_audit_event(&fix.env, "token_decimals_set"));
+
+    // Queued, not applied, and no token_decimals_set audit yet.
+    assert_eq!(fix.client.get_token_decimals(&asset), 7);
+    assert_eq!(fix.client.get_timelock_count(), 1);
+
+    let queued = fix.client.get_timelocked_action(&1);
+    assert_eq!(
+        queued.action_type,
+        String::from_str(&fix.env, "set_token_decimals")
+    );
+    assert!(!queued.executed);
+    match queued.action {
+        TimelockAction::TokenDecimals(action) => {
+            assert_eq!(action.asset, asset);
+            assert_eq!(action.decimals, 18);
+        }
+        _ => panic!("expected TokenDecimals timelock action"),
+    }
+
+    assert_eq!(
+        fix.client.try_execute_timelocked_action(&1),
+        Err(Ok(PaymentError::TimelockNotDue))
+    );
+
+    fix.env.ledger().set_timestamp(now + 86_400);
+    fix.client.execute_timelocked_action(&1);
+    assert!(has_audit_event(&fix.env, "token_decimals_set"));
+
+    assert_eq!(fix.client.get_token_decimals(&asset), 18);
+    assert!(fix.client.get_timelocked_action(&1).executed);
+
+    let audit_count = fix.client.get_audit_log_count();
+    let entries = fix.client.get_audit_log_range(&1, &audit_count);
+    let mut applied_entry_found = false;
+    for index in 0..entries.len() {
+        let entry = entries.get(index).unwrap();
+        if entry.action == String::from_str(&fix.env, "token_decimals_set") {
+            assert_eq!(entry.actor, fix.owner);
+            assert_eq!(entry.target_id, 0);
+            applied_entry_found = true;
+        }
+    }
+    assert!(
+        applied_entry_found,
+        "token_decimals_set audit entry not found"
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -212,13 +212,17 @@ it after the window.
 
 ### 4.1 Which calls are timelocked
 
-| Setter                      | Queued action             |
-| --------------------------- | ------------------------- |
-| `set_fee_config(...)`       | Fee configuration         |
-| `set_multisig_config(...)`  | N-of-M payment thresholds |
-| `grant_role(grantee, role)` | RBAC grant                |
-| `configure_governance(...)` | Governance parameters     |
-| `set_spending_limit(...)`   | Per-user spending limits  |
+| Setter                        | Queued action                                  |
+| ----------------------------- | ---------------------------------------------- |
+| `set_fee_config(...)`         | Fee configuration                              |
+| `set_multisig_config(...)`    | N-of-M payment thresholds                      |
+| `grant_role(grantee, role)`   | RBAC grant                                     |
+| `configure_governance(...)`   | Governance parameters                          |
+| `set_spending_limit(...)`     | Per-user spending limits                       |
+| `set_timelock_enabled(false)` | Disable the admin timelock (returns action id) |
+
+`set_timelock_enabled(true)` is the exception: re-enabling the timelock is
+immediate so protective controls can always be restored without delay.
 
 `revoke_role`, the pause controls (§1, §3), `set_emitter`, and
 `emergency_withdraw` are **not** timelocked — defensive actions must be
@@ -266,22 +270,37 @@ stellar contract invoke \
 submit it once the delay has elapsed, and the contract enforces the rest.
 Monitor pending actions — that is the whole point of the window.
 
-### 4.3 Disabling the timelock (dangerous)
+### 4.3 Disabling the timelock (dangerous, timelocked)
 
 ```bash
 # Inspect (read-only)
 stellar contract invoke --id "$OPHIRPAY" --network "$NET" -- is_timelock_enabled
 
-# Disable — owner-only, takes effect immediately
+# Disable — owner-only, queues a 24h timelocked action and returns its id.
+# is_timelock_enabled() stays true until the action is executed.
 stellar contract invoke \
   --id "$OPHIRPAY" --source-account "$OWNER" --network "$NET" \
   -- set_timelock_enabled --caller "$OWNER" --enabled false
+
+# Inspect the queued disable, then execute after unlocks_at (permissionless)
+stellar contract invoke --id "$OPHIRPAY" --network "$NET" \
+  -- get_timelocked_action --action_id <ID>
+stellar contract invoke --id "$OPHIRPAY" --network "$NET" \
+  -- execute_timelocked_action --action_id <ID>
 ```
 
-Disabling applies sensitive setters immediately and is meant only for a
-migration window. The change is recorded in the audit log
-(`timelock_toggled`). Re-enable it as soon as the migration is done, and treat
-an unexpected `false` as a compromised-owner indicator.
+Disabling while the timelock is on no longer takes effect immediately: the
+owner only queues a `SetTimelockEnabled(false)` action and the timelock stays
+active (so `set_fee_config`, `set_multisig_config`, `grant_role`,
+`configure_governance`, and `set_spending_limit` remain queued) until it is
+executed after the 24-hour delay. Cancel a suspicious pending disable with
+`cancel_timelocked_action`.
+
+When executed, disabling applies sensitive setters immediately and is meant
+only for a migration window. The change is recorded in the audit log
+(`timelock_toggled`). Re-enable it as soon as the migration is done (enabling
+is immediate), and treat an unexpected `false` or an unexpected pending
+disable as a compromised-owner indicator.
 
 ---
 
@@ -307,8 +326,13 @@ stellar contract invoke \
 stellar contract invoke --id "$OPHIRPAY" --network "$NET" -- execute_upgrade
 ```
 
-- `propose_upgrade` overwrites any previously proposed hash and restarts the
-  window. `cancel_upgrade` clears the pending hash and timer.
+- `propose_upgrade` rejects a second proposal while one is pending with
+  `UpgradeAlreadyPending` (`321` there, `17` on the emitter); this prevents
+  silently replacing a hash that reviewers may already be checking. Call
+  `cancel_upgrade` first, then `propose_upgrade` to start a fresh 24-hour
+  window. Each proposal emits `("upgrade", "proposed")` with the proposed hash
+  and unlock timestamp so the queued hash can be verified on-chain.
+  `cancel_upgrade` clears the pending hash and timer.
 - `execute_upgrade` fails with `UpgradeTimelockActive` (`21`) before the
   window, and `UpgradeNotProposed` when nothing is queued.
 - **Rollback = the same flow with the previous WASM hash.** The 24-hour delay

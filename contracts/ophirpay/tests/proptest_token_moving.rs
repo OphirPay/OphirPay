@@ -27,6 +27,14 @@ fn get_proptest_config() -> ProptestConfig {
     }
 }
 
+fn disable_timelock_for_setup(env: &Env, contract_id: &Address) {
+    env.as_contract(contract_id, || {
+        env.storage()
+            .instance()
+            .set(&ophirpay_contract::TIMELOCK_ENABLED, &false);
+    });
+}
+
 #[allow(dead_code)]
 struct PropHarness<'a> {
     env: Env,
@@ -56,7 +64,7 @@ impl<'a> PropHarness<'a> {
 
         let contract_id = env.register(OphirPayContract, (owner.clone(),));
         let client = OphirPayContractClient::new(&env, &contract_id);
-        client.set_timelock_enabled(&owner, &false);
+        disable_timelock_for_setup(&env, &contract_id);
 
         PropHarness {
             env,

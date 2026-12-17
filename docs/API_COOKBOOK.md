@@ -1055,51 +1055,11 @@ curl "https://api.ophirpay.com/api/openapi.json"
 
 ---
 
-## 14. Contacts & Address Book
+## 14. Address Book
 
-### List Contacts (`/api/contacts`)
-
-```bash
-curl "https://api.ophirpay.com/api/contacts" \
-  -H "Authorization: Bearer ophir_live_sk_8f7b2c9e4a1d0f"
-```
-
-**Response (`200 OK`):**
-
-```json
-{
-  "success": true,
-  "data": []
-}
-```
-
-### Create Contact (`/api/contacts`)
-
-```bash
-curl -X POST "https://api.ophirpay.com/api/contacts" \
-  -H "Authorization: Bearer ophir_live_sk_8f7b2c9e4a1d0f" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Treasury Vault",
-    "address": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
-    "memo": "Treasury"
-  }'
-```
-
-**Response (`201 Created`):**
-
-```json
-{
-  "success": true,
-  "data": {
-    "name": "Treasury Vault",
-    "label": "Treasury Vault",
-    "address": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
-    "publicKey": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
-    "memo": "Treasury"
-  }
-}
-```
+Address book contacts are stored entirely in the browser via `localStorage`
+(`src/lib/address-book.ts`). There is no server-side contacts API; `GET` and
+`POST /api/contacts` were removed because they did not persist anything.
 
 ---
 

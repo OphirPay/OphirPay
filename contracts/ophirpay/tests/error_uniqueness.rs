@@ -336,6 +336,7 @@ fn all_variants() -> Vec<(&'static str, u32)> {
         ("DuplicateSigner", PaymentError::DuplicateSigner as u32),
         ("EscrowInDispute", PaymentError::EscrowInDispute as u32),
         ("ZeroAmountNotAllowed", PaymentError::ZeroAmountNotAllowed as u32),
+        ("UpgradeAlreadyPending", PaymentError::UpgradeAlreadyPending as u32),
     ]
 }
 
@@ -389,8 +390,8 @@ fn variant_count_matches_catalog() {
     // which is what the sibling `max_code == variants.len()` assertion catches.
     assert_eq!(
         variants.len(),
-        320,
-        "Expected 320 PaymentError variants (codes 1..=320)"
+        321,
+        "Expected 321 PaymentError variants (codes 1..=321)"
     );
 }
 

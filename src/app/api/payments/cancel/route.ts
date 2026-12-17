@@ -14,6 +14,7 @@ import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
+import { CANCELLABLE_PAYMENT_STATUSES } from "@/lib/payment-lifecycle";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 
@@ -49,10 +50,30 @@ export const POST = withMetrics("POST /api/payments/cancel", withRequestLogging(
     const { txHash } = parsed.data;
 
     const updated = await prisma.payment.updateMany({
-      where: { transactionHash: txHash, userId: auth.userId, deletedAt: null },
+      where: {
+        transactionHash: txHash,
+        userId: auth.userId,
+        deletedAt: null,
+        status: { in: [...CANCELLABLE_PAYMENT_STATUSES] },
+      },
       data: { status: "CANCELLED" },
     });
-    if (updated.count === 0) return problemNotFound("Payment", { instance });
+    if (updated.count === 0) {
+      const existing = await prisma.payment.findFirst({
+        where: { transactionHash: txHash, userId: auth.userId, deletedAt: null },
+        select: { status: true },
+      });
+      if (!existing) return problemNotFound("Payment", { instance });
+      return problemFromLegacyResponse(
+        {
+          status: 409,
+          json: async () => ({
+            error: `Payment cannot be cancelled in status ${existing.status}. Submitted, confirmed or completed payments cannot be cancelled.`,
+          }),
+        },
+        instance
+      );
+    }
 
     const payment = await prisma.payment.findFirst({
       where: { transactionHash: txHash, userId: auth.userId, deletedAt: null },

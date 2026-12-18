@@ -15,7 +15,9 @@ import { successResponse } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { withRequestLogging } from "@/lib/request-logging";
 import { retryPaymentSchema } from "@/lib/validation-schemas";
 
 /**
@@ -28,7 +30,9 @@ import { retryPaymentSchema } from "@/lib/validation-schemas";
  * path (PENDING → SIGNED → SUBMITTED → … → COMPLETED) via the existing PATCH
  * transitions, which fire their usual webhooks.
  */
-export async function POST(request: Request) {
+export const POST = withMetrics(
+  "POST /api/payments/retry",
+  withRequestLogging(async function POST(request: Request) {
   const instance = new URL(request.url).pathname;
   try {
     const csrfError = verifyCsrf(request);
@@ -92,4 +96,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return problemFromError(err, instance);
   }
-}
+}));

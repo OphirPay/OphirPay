@@ -9,6 +9,7 @@ import {
 import { verifyCsrf } from "@/lib/csrf";
 import { ERROR_CODES } from "@/lib/error-codes";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
 import {
   executeDueScheduledPayments,
@@ -75,5 +76,5 @@ async function runCron(request: Request) {
   }
 }
 
-export const GET = withRequestLogging(runCron);
-export const POST = withRequestLogging(runCron);
+export const GET = withMetrics("GET /api/scheduled/run", withRequestLogging(runCron));
+export const POST = withMetrics("POST /api/scheduled/run", withRequestLogging(runCron));

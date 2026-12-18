@@ -11,6 +11,7 @@ import {
   readAuditEntryById,
   readAuditLogTotalCount,
 } from "@/lib/audit-log";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 
@@ -281,4 +282,4 @@ async function _GET(request: Request) {
   }
 }
 
-export const GET = withRequestLogging(withApiAuth(_GET, "admin"));
+export const GET = withMetrics("GET /api/audit-log", withRequestLogging(withApiAuth(_GET, "admin")));

@@ -13,6 +13,7 @@ import { requireIdempotencyKey, withIdempotency } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import {
@@ -24,7 +25,9 @@ const UNAUTHORIZED_MESSAGE =
   "Authentication required. Connect your wallet or provide an API key.";
 
 /** List the authenticated user's scheduled payments, soonest first. */
-export const GET = withRequestLogging(async function GET(request: Request) {
+export const GET = withMetrics(
+  "GET /api/scheduled",
+  withRequestLogging(async function GET(request: Request) {
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError(UNAUTHORIZED_MESSAGE);
@@ -57,10 +60,12 @@ export const GET = withRequestLogging(async function GET(request: Request) {
   } catch (err) {
     return handleApiError(err, "GET /api/scheduled");
   }
-});
+}));
 
 /** Create a scheduled payment. The date must be in the future. */
-export const POST = withRequestLogging(async function POST(request: Request) {
+export const POST = withMetrics(
+  "POST /api/scheduled",
+  withRequestLogging(async function POST(request: Request) {
   try {
     const contentTypeError = requireJsonContentType(request);
     if (contentTypeError) return contentTypeError;
@@ -105,12 +110,12 @@ export const POST = withRequestLogging(async function POST(request: Request) {
   } catch (err) {
     return handleApiError(err, "POST /api/scheduled");
   }
-});
+}));
 
 /** Cancel a scheduled payment that has not been executed yet. */
-export const DELETE = withRequestLogging(async function DELETE(
-  request: Request
-) {
+export const DELETE = withMetrics(
+  "DELETE /api/scheduled",
+  withRequestLogging(async function DELETE(request: Request) {
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -135,4 +140,4 @@ export const DELETE = withRequestLogging(async function DELETE(
   } catch (err) {
     return handleApiError(err, "DELETE /api/scheduled");
   }
-});
+}));

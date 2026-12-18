@@ -11,6 +11,7 @@ import {
 import { getAuthContext } from "@/lib/auth-session";
 import { buildCsvHeader, buildCsvRow } from "@/lib/export-csv";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import {
   buildPaymentExportFilename,
   PAYMENT_EXPORT_COLUMNS,
@@ -27,6 +28,7 @@ import {
   PAYMENT_EXPORT_RATE_LIMIT_MAX,
   PAYMENT_EXPORT_RATE_LIMIT_WINDOW_MS,
 } from "@/lib/rate-limit";
+import { withRequestLogging } from "@/lib/request-logging";
 import { paymentExportParamsSchema } from "@/lib/validation-schemas";
 
 /**
@@ -63,7 +65,9 @@ import { paymentExportParamsSchema } from "@/lib/validation-schemas";
  * the entire payment history, so a retry loop is far more expensive than it
  * looks. The quota never replaces authentication, it only bounds abuse.
  */
-export async function GET(request: Request) {
+export const GET = withMetrics(
+  "GET /api/payments/export",
+  withRequestLogging(async function GET(request: Request) {
   const instance = new URL(request.url).pathname;
   try {
     const auth = await getAuthContext(request);
@@ -238,7 +242,7 @@ export async function GET(request: Request) {
   } catch (err) {
     return problemFromError(err, instance);
   }
-}
+}));
 
 /**
  * Walk the filtered payments one page at a time.

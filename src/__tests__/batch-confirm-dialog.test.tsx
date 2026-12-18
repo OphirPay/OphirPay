@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { fireEvent,render, screen } from "@testing-library/react";
+import { act,fireEvent,render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { BatchConfirmDialog } from "@/components/BatchConfirmDialog";
@@ -169,5 +169,59 @@ describe("BatchConfirmDialog", () => {
     const submitBtn = screen.getByTestId("batch-confirm-send");
     expect(submitBtn).not.toBeDisabled();
     expect(submitBtn).toHaveTextContent("Confirm & Sign");
+  });
+
+  it("copies the full address, shows 'Copied!' for 2s and announces via aria-live", async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const address = "G" + "A".repeat(55);
+    render(
+      <BatchConfirmDialog {...baseProps} recipients={[{ address, amount: "10" }]} />
+    );
+
+    const copyBtn = screen.getByRole("button", { name: /Copy address/ });
+    await act(async () => {
+      fireEvent.click(copyBtn);
+      await Promise.resolve();
+    });
+
+    expect(writeText).toHaveBeenCalledWith(address);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Copied!");
+    expect(screen.getByRole("status")).toHaveTextContent("Address copied to clipboard");
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("handles clipboard permission denial gracefully", async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockRejectedValue(new Error("NotAllowedError"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <BatchConfirmDialog
+        {...baseProps}
+        recipients={[{ address: "G" + "A".repeat(55), amount: "10" }]}
+      />
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Copy address/ }));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Copy failed");
+    expect(screen.getByRole("status")).toHaveTextContent("Failed to copy address");
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    errSpy.mockRestore();
+    vi.useRealTimers();
   });
 });

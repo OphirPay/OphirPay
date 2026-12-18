@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@/lib/logger";
 
 import {
   RedisRateLimitStore,
@@ -34,7 +35,7 @@ describe("RedisRateLimitStore — graceful fallback (#1962)", () => {
     redis.incr.mockRejectedValue(new Error("ECONNREFUSED"));
     const store = new RedisRateLimitStore(redis);
 
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
     const result = await store.increment("key", 60_000, 10);
 
@@ -42,7 +43,7 @@ describe("RedisRateLimitStore — graceful fallback (#1962)", () => {
     expect(result.remaining).toBe(9);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("Redis unavailable"),
-      expect.any(String)
+      expect.objectContaining({ error: expect.any(String) })
     );
 
     warn.mockRestore();
@@ -53,7 +54,7 @@ describe("RedisRateLimitStore — graceful fallback (#1962)", () => {
     redis.incr.mockRejectedValue(new Error("ECONNREFUSED"));
     const store = new RedisRateLimitStore(redis);
 
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
     await store.increment("k1", 60_000, 10);
     await store.increment("k2", 60_000, 10);
@@ -73,8 +74,8 @@ describe("RedisRateLimitStore — graceful fallback (#1962)", () => {
     redis.expire.mockResolvedValue("OK");
     const store = new RedisRateLimitStore(redis);
 
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    const log = vi.spyOn(logger, "info").mockImplementation(() => {});
 
     // First call → fallback
     await store.increment("key", 60_000, 10);
@@ -95,7 +96,7 @@ describe("RedisRateLimitStore — graceful fallback (#1962)", () => {
     redis.incr.mockRejectedValue(new Error("ECONNREFUSED"));
     const store = new RedisRateLimitStore(redis);
 
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(logger, "warn").mockImplementation(() => {});
 
     // Exhaust the limit (maxRequests = 2)
     const r1 = await store.increment("key", 60_000, 2);

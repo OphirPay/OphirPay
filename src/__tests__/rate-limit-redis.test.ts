@@ -13,6 +13,7 @@
 //   • with no Redis configured the semantics are the in-memory ones.
 
 import { afterEach,beforeEach, describe, expect, it, vi } from "vitest";
+import { logger } from "@/lib/logger";
 
 // Deterministic stand-in for the optional `ioredis` dependency. The class
 // throws from its constructor so `initRateLimitStore()` must fall back to the
@@ -252,7 +253,7 @@ describe("initRateLimitStore", () => {
 
   it("falls back to in-memory when a redis:// connection cannot be established", async () => {
     vi.stubEnv("REDIS_URL", "redis://127.0.0.1:6399");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
     await initRateLimitStore();
     expect(getRateLimitStore()).toBeInstanceOf(InMemoryRateLimitStore);
     expect(warn).toHaveBeenCalled();

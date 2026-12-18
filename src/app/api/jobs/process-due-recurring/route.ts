@@ -1,38 +1,74 @@
 // SPDX-License-Identifier: MIT
 
-import { handleApiError,successResponse, unauthorizedError } from "@/lib/api-response";
-import { getAuthContext } from "@/lib/auth-session";
-import { verifyCsrf } from "@/lib/csrf";
+import { z } from "zod";
+
+import {
+  badRequestError,
+  errorResponse,
+  handleApiError,
+  successResponse,
+  unauthorizedError,
+} from "@/lib/api-response";
+import { ERROR_CODES } from "@/lib/error-codes";
+import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { claimDueRecurrences, createRunPayment } from "@/lib/recurring-scheduler";
 import { withRequestLogging } from "@/lib/request-logging";
+import { authorizeCronRequest } from "@/lib/scheduler";
+
+export const MAX_RECURRING_SWEEP = 100;
+
+const processDueRecurringSchema = z.object({
+  limit: z.number().int().min(1).max(MAX_RECURRING_SWEEP).optional(),
+});
 
 /**
  * POST /api/jobs/process-due-recurring
  *
- * One sweep of the at-most-once recurring scheduler. Safe to call from any
- * number of workers (cron / k8s replicas): the CAS claim + unique run key
- * guarantee a due schedule generates at most one Payment row.
+ * One sweep of the at-most-once recurring scheduler. Authenticated by
+ * `CRON_SECRET` (`x-cron-secret` or `Authorization: Bearer <secret>`).
+ * Safe to call from any number of workers (cron / k8s replicas): the CAS
+ * claim + unique run key guarantee a due schedule generates at most one
+ * Payment row.
  *
- * Body: { limit?: number }
- * Response: { claimed, created, duplicates, skipped }
+ * Body: { limit?: number } (1..MAX_RECURRING_SWEEP)
+ * Response: { claimed, created, duplicates }
  */
 export const POST = withMetrics(
   "POST /api/jobs/process-due-recurring",
   withRequestLogging(async function POST(request: Request) {
     try {
-      const csrfError = verifyCsrf(request);
-      if (csrfError) return csrfError;
+      const auth = authorizeCronRequest(request.headers, process.env.CRON_SECRET);
+      if (!auth.ok) {
+        if (auth.reason === "not-configured") {
+          logger.error("Recurring payments sweep refused — CRON_SECRET is not configured");
+          return errorResponse(
+            ERROR_CODES.SERVICE_UNAVAILABLE,
+            "Recurring payments sweep is not configured — CRON_SECRET is unset.",
+            503,
+          );
+        }
+        return unauthorizedError("Invalid or missing cron secret.");
+      }
 
-      const auth = await getAuthContext(request);
-      if (!auth) return unauthorizedError("Authentication required.");
+      const rawText = await request.text();
+      let rawBody: unknown = {};
+      if (rawText.trim().length > 0) {
+        try {
+          rawBody = JSON.parse(rawText);
+        } catch {
+          return badRequestError("Invalid JSON request body.");
+        }
+      }
 
-      const body = (await request.json().catch(() => ({}))) as { limit?: number };
-      const limit = Number.isInteger(body.limit) && body.limit! > 0 ? body.limit! : undefined;
+      const parsed = processDueRecurringSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        return badRequestError(parsed.error.issues.map((i) => i.message).join("; "));
+      }
 
       const now = new Date();
-      const runs = await claimDueRecurrences(now, limit);
+      const runs = await claimDueRecurrences(now, parsed.data.limit);
 
       let created = 0;
       let duplicates = 0;

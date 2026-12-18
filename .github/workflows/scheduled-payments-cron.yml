@@ -68,3 +68,24 @@ jobs:
           cat /tmp/request-expiry-response.json
           echo ""
           [ "${http_code:0:1}" = "2" ]
+      - name: Process due recurring payments
+        if: always()
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CRON_URL: https://ophirpay.vercel.app/api/jobs/process-due-recurring
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::CRON_SECRET is not set as a GitHub Actions secret — recurring sweep skipped"
+            exit 0
+          fi
+          http_code=$(curl -sS -o /tmp/recurring-response.json -w "%{http_code}" \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: ${CRON_SECRET}" \
+            -d '{}' \
+            "$CRON_URL")
+          echo "HTTP $http_code"
+          cat /tmp/recurring-response.json
+          echo ""
+          [ "${http_code:0:1}" = "2" ]

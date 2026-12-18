@@ -4,7 +4,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach,beforeEach, describe, expect, it } from "vitest";
 
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { PAGE_DESCRIPTIONS,PAGE_TITLES } from "@/lib/page-titles";
+import { detailTitle, PAGE_DESCRIPTIONS,PAGE_TITLES } from "@/lib/page-titles";
 
 // Every route in the app must have a dedicated (non-default) title so the
 // browser tab always reflects the current resource. Keep this list in sync
@@ -112,5 +112,16 @@ describe("usePageTitle", () => {
     // neutral default — never the preceding route's title.
     unmount();
     expect(document.title).toBe("OphirPay — Stellar Payment Orchestration");
+  });
+});
+
+describe("detailTitle", () => {
+  it("includes a shortened resource id", () => {
+    expect(detailTitle("Payment", "3f2a9c01-77b2-4d1e")).toBe("Payment 3f2a9c…4d1e");
+    expect(detailTitle("Batch", "b-12")).toBe("Batch b-12");
+  });
+
+  it("falls back to the label without an id", () => {
+    expect(detailTitle("Webhook", "")).toBe("Webhook");
   });
 });

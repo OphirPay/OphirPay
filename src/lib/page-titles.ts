@@ -69,3 +69,13 @@ export const PAGE_DESCRIPTIONS = {
   RECEIVE: "Share your Stellar address and QR code to receive payments.",
   PAUSE_CONTROLS: "View and change the pause state of the OphirPay contracts.",
 } as const;
+
+/**
+ * Title for a detail page, with a shortened resource id so several open tabs
+ * can be told apart, e.g. `detailTitle("Payment", "3f2a9c01-77b2")`.
+ */
+export function detailTitle(label: string, id: string | null | undefined): string {
+  if (!id) return label;
+  const short = id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
+  return `${label} ${short}`;
+}

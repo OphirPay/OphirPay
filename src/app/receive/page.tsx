@@ -98,7 +98,7 @@ export default function ReceivePage() {
             Connect a Stellar wallet to generate your receive address and QR
             code, ready to share with senders.
           </p>
-          <button
+          <button type="button"
             onClick={() => setShowSelector(true)}
             disabled={isConnecting}
             className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors disabled:opacity-50"
@@ -135,7 +135,7 @@ export default function ReceivePage() {
                 </div>
               </div>
               {wallet.activeWalletId && (
-                <button
+                <button type="button"
                   onClick={() => connect(wallet.activeWalletId!)}
                   className="shrink-0 px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700 transition-colors"
                 >

@@ -33,7 +33,7 @@ export function CopyButton({ value, label = "Copy", className, title }: CopyButt
   }, [value]);
 
   return (
-    <button
+    <button type="button"
       onClick={handleCopy}
       title={title ?? `Copy ${label.toLowerCase()}`}
       aria-label={title ?? `Copy ${label.toLowerCase()}`}

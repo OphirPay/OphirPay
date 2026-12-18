@@ -884,7 +884,7 @@ function SendPageClient() {
           )}
 
           <div className="flex flex-col gap-3">
-            <button
+            <button type="button"
               onClick={() =>
                 downloadReceiptPdf({
                   transactionHash: result.txHash,
@@ -915,7 +915,7 @@ function SendPageClient() {
               Download Receipt (PDF)
             </button>
             <div className="flex gap-3 justify-center">
-              <button
+              <button type="button"
                 onClick={reset}
                 className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
               >
@@ -992,7 +992,7 @@ function SendPageClient() {
           </p>
 
           <div className="flex gap-3 justify-center">
-            <button
+            <button type="button"
               onClick={reset}
               className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
             >
@@ -1039,7 +1039,7 @@ function SendPageClient() {
             {result.message}
           </p>
           <div className="flex gap-3 justify-center">
-            <button
+            <button type="button"
               onClick={reset}
               className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
             >
@@ -1501,7 +1501,7 @@ function SendPageClient() {
         )}
 
         {/* Submit */}
-        <button
+        <button type="button"
           onClick={handleSend}
           disabled={
             isSubmitting ||

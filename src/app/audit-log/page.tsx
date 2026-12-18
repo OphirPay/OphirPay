@@ -453,7 +453,7 @@ function AuditLogClient() {
           <p className="text-sm text-red-700 dark:text-red-400">
             Failed to load the audit log: {error.message}
           </p>
-          <button
+          <button type="button"
             onClick={() => refetch()}
             className="mt-2 text-sm text-red-600 dark:text-red-400 underline hover:no-underline"
           >

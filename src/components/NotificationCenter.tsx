@@ -116,7 +116,7 @@ export function NotificationCenter() {
   return (
     <div ref={containerRef} className="relative">
       {/* Bell Button */}
-      <button
+      <button type="button"
         ref={buttonRef}
         onClick={toggleOpen}
         aria-label={hasUnread ? `Notifications (${unreadCount} unread)` : "Notifications"}
@@ -171,7 +171,7 @@ export function NotificationCenter() {
 
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (
-                <button
+                <button type="button"
                   onClick={markAllAsRead}
                   data-testid="mark-all-read-btn"
                   className="text-xs font-medium text-ophir-600 dark:text-ophir-400 hover:text-ophir-700 dark:hover:text-ophir-300 transition-colors"
@@ -184,7 +184,7 @@ export function NotificationCenter() {
 
           {/* Filter Tabs */}
           <div className="flex border-b border-gray-100 dark:border-gray-800 px-4 pt-2 gap-4 text-xs font-medium bg-white dark:bg-gray-900">
-            <button
+            <button type="button"
               onClick={() => setActiveTab("all")}
               data-testid="filter-tab-all"
               className={`pb-2 border-b-2 transition-colors ${
@@ -195,7 +195,7 @@ export function NotificationCenter() {
             >
               All ({notifications.length})
             </button>
-            <button
+            <button type="button"
               onClick={() => setActiveTab("unread")}
               data-testid="filter-tab-unread"
               className={`pb-2 border-b-2 transition-colors ${
@@ -304,7 +304,7 @@ export function NotificationCenter() {
           {/* Footer */}
           <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-900/80 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs">
             {notifications.length > 0 ? (
-              <button
+              <button type="button"
                 onClick={clearAll}
                 data-testid="clear-all-btn"
                 className="text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 transition-colors"

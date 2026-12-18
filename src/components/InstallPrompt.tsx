@@ -89,7 +89,7 @@ export function InstallPrompt() {
               Add to your home screen for quick access and offline support.
             </p>
           </div>
-          <button
+          <button type="button"
             onClick={handleDismiss}
             className="shrink-0 p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Dismiss"
@@ -106,7 +106,7 @@ export function InstallPrompt() {
             </svg>
           </button>
         </div>
-        <button
+        <button type="button"
           onClick={handleInstall}
           className="mt-3 w-full py-2 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white text-sm font-medium hover:from-ophir-700 hover:to-stellar transition-all"
         >

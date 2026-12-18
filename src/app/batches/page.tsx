@@ -264,7 +264,7 @@ export default function BatchesPage() {
       {error && (
         <div className="p-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30">
           <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
-          <button onClick={handleRetry} className="mt-2 text-sm text-red-800 dark:text-red-200 font-medium underline">Try again</button>
+          <button type="button" onClick={handleRetry} className="mt-2 text-sm text-red-800 dark:text-red-200 font-medium underline">Try again</button>
         </div>
       )}
 
@@ -356,7 +356,7 @@ export default function BatchesPage() {
                       </td>
                       <td className="py-3 px-4">
                         {pending > 0 ? (
-                          <button
+                          <button type="button"
                             onClick={() => setConfirmBatch(batch)}
                             disabled={cancellingId !== null}
                             title={`Cancel ${pending} pending payment${pending === 1 ? "" : "s"}`}
@@ -394,14 +394,14 @@ export default function BatchesPage() {
                   : `${batches.length} batches`}
               </p>
               <div className="flex items-center gap-2">
-                <button
+                <button type="button"
                   onClick={goPrev}
                   disabled={cursorStack.length === 0}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   ← Previous
                 </button>
-                <button
+                <button type="button"
                   onClick={goNext}
                   disabled={!meta?.hasMore}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"

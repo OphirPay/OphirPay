@@ -258,7 +258,7 @@ export default function RefundsPage() {
         </div>
         <div className="flex gap-2">
           <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden" role="tablist" aria-label="Refund views">
-            <button
+            <button type="button"
               onClick={() => setActiveTab("list")}
               role="tab"
               aria-selected={activeTab === "list"}
@@ -270,7 +270,7 @@ export default function RefundsPage() {
             >
               List
             </button>
-            <button
+            <button type="button"
               onClick={() => setActiveTab("analytics")}
               role="tab"
               aria-selected={activeTab === "analytics"}

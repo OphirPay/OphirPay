@@ -267,7 +267,7 @@ export default function RequestsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-                  <button
+                  <button type="button"
                     onClick={() => {
                       const link = getPaymentLink(req);
                       navigator.clipboard.writeText(link);
@@ -277,7 +277,7 @@ export default function RequestsPage() {
                   >
                     Copy Link
                   </button>
-                  <button
+                  <button type="button"
                     onClick={() => {
                       setSelectedRequest(req);
                       setShowQR(true);
@@ -287,7 +287,7 @@ export default function RequestsPage() {
                     QR Code
                   </button>
                   {req.status === "PENDING" && req.recipientEmail && (
-                    <button
+                    <button type="button"
                       onClick={async () => {
                         try {
                           await reminderMutation.mutateAsync({ id: req.id });
@@ -311,7 +311,7 @@ export default function RequestsPage() {
           ))}
           {hasNextPage && (
             <div className="flex justify-center pt-2">
-              <button
+              <button type="button"
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
                 data-testid="load-more-requests"
@@ -336,7 +336,7 @@ export default function RequestsPage() {
         size="md"
         footer={
           <>
-            <button
+            <button type="button"
               onClick={() => {
                 setShowCreate(false);
                 resetForm();
@@ -346,7 +346,7 @@ export default function RequestsPage() {
             >
               Cancel
             </button>
-            <button
+            <button type="button"
               onClick={handleCreate}
               disabled={submitting}
               className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white text-sm font-medium hover:from-ophir-700 hover:to-stellar transition-all disabled:opacity-50 flex items-center gap-2"

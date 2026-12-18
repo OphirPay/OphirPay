@@ -316,7 +316,7 @@ export default function ApiKeysPage() {
           </p>
         </div>
 
-        <button
+        <button type="button"
           onClick={handleCreate}
           disabled={creating}
           className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors disabled:opacity-50"
@@ -395,13 +395,13 @@ export default function ApiKeysPage() {
                   <div className="flex gap-2 shrink-0">
                     {!key.rotatedAt && (
                       <>
-                        <button
+                        <button type="button"
                           onClick={() => openEdit(key)}
                           className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
                         >
                           Edit scopes
                         </button>
-                        <button
+                        <button type="button"
                           onClick={() => handleRotate(key)}
                           disabled={rotatingId === key.id}
                           className="px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-medium hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-50"
@@ -410,7 +410,7 @@ export default function ApiKeysPage() {
                         </button>
                       </>
                     )}
-                    <button
+                    <button type="button"
                       onClick={() => handleDelete(key.id)}
                       className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/30"
                     >
@@ -448,13 +448,13 @@ export default function ApiKeysPage() {
                       })}
                     </div>
                     <div className="flex gap-2">
-                      <button
+                      <button type="button"
                         onClick={() => handleSaveScopes(key.id)}
                         className="px-4 py-2 rounded-lg bg-ophir-600 text-white text-xs font-medium hover:bg-ophir-700"
                       >
                         Save scopes
                       </button>
-                      <button
+                      <button type="button"
                         onClick={() => setEditingId(null)}
                         className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs font-medium"
                       >

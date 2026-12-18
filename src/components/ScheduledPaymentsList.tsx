@@ -160,7 +160,7 @@ export default function ScheduledPaymentsList() {
                   <span>{payment.status.replace(/_/g, " ").toLowerCase()}</span>
                 </span>
                 {payment.status === "SCHEDULED" && (
-                  <button
+                  <button type="button"
                     onClick={() => handleCancel(payment.id)}
                     disabled={cancelMutation.isPending}
                     className="text-xs text-red-600 hover:text-red-800 dark:text-red-300 dark:hover:text-red-200 disabled:opacity-50 transition-colors"

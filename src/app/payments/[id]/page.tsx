@@ -181,7 +181,7 @@ export default function PaymentDetailPage() {
           <p className="text-sm text-red-600 dark:text-red-400">
             Failed to load this payment. The on-chain record could not be read.
           </p>
-          <button
+          <button type="button"
             onClick={() => onChainQuery.refetch()}
             className="mt-4 px-4 py-2 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
           >

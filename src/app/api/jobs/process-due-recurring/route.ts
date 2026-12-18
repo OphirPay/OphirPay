@@ -36,6 +36,7 @@ export const POST = withMetrics(
 
       let created = 0;
       let duplicates = 0;
+      let skipped = 0;
       for (const run of runs) {
         const recurrence = await prisma.recurrence.findUnique({
           where: { id: run.recurrenceId },
@@ -49,7 +50,7 @@ export const POST = withMetrics(
           },
         });
         if (!recurrence) {
-          duplicates += 1; // cancelled/removed mid-race — no run to create
+          skipped += 1; // cancelled/removed mid-race — no run to create
           continue;
         }
 
@@ -73,6 +74,7 @@ export const POST = withMetrics(
         claimed: runs.length,
         created,
         duplicates,
+        skipped,
       });
     } catch (err) {
       return handleApiError(err, "POST /api/jobs/process-due-recurring");

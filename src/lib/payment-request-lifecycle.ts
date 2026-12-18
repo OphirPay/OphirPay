@@ -57,6 +57,32 @@ async function emailRequester(
   });
 }
 
+export function isPaymentRequestOverdue(
+  request: { status: string; dueDate: Date | null },
+  now: Date = new Date(),
+): boolean {
+  return (
+    request.status === "PENDING" &&
+    request.dueDate !== null &&
+    request.dueDate.getTime() <= now.getTime()
+  );
+}
+
+/**
+ * Mark a single overdue PENDING payment request as EXPIRED without scanning
+ * the whole table (#2225). Returns true if this call transitioned the row.
+ */
+export async function expireSinglePaymentRequest(
+  id: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const updated = await prisma.paymentRequest.updateMany({
+    where: { id, status: "PENDING", dueDate: { lte: now } },
+    data: { status: "EXPIRED" },
+  });
+  return updated.count > 0;
+}
+
 export async function expireDuePaymentRequests(now = new Date()): Promise<number> {
   const dueRequests = await prisma.paymentRequest.findMany({
     where: { status: "PENDING", dueDate: { lte: now } },
@@ -108,7 +134,7 @@ export async function markPaymentRequestPaid(
   });
   if (!request || request.status !== "PENDING") return false;
   if (request.dueDate && request.dueDate.getTime() <= Date.now()) {
-    await expireDuePaymentRequests();
+    await expireSinglePaymentRequest(id);
     return false;
   }
 

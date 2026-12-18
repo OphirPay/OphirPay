@@ -5,7 +5,7 @@ import net from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as postBatch } from "@/app/api/batches/route";
-import { AUDIT_ACTIONS } from "@/lib/audit";
+import { AUDIT_ACTIONS } from "@/lib/audit-log";
 import { createSessionToken, getAuthContext } from "@/lib/auth-session";
 import type { CsvImportRow } from "@/lib/csv-import";
 import * as csvImportModule from "@/lib/csv-import";

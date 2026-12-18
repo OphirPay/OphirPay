@@ -307,3 +307,22 @@ export const AUDIT_EXPORT_HEADER =
 export function buildAuditExportFilename(now: Date = new Date()): string {
   return `ophirpay-audit-log-${now.toISOString().slice(0, 10)}.csv`;
 }
+
+/**
+ * Common audit action types.
+ */
+export const AUDIT_ACTIONS = {
+  WALLET_CONNECT: "wallet:connect",
+  WALLET_DISCONNECT: "wallet:disconnect",
+  PAYMENT_SEND: "payment:send",
+  PAYMENT_RECEIVE: "payment:receive",
+  BATCH_CREATE: "batch:create",
+  BATCH_SUBMIT: "batch:submit",
+  API_KEY_CREATE: "api_key:create",
+  API_KEY_REVOKE: "api_key:revoke",
+  WEBHOOK_CREATE: "webhook:create",
+  WEBHOOK_DELETE: "webhook:delete",
+  SETTINGS_CHANGE: "settings:change",
+} as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

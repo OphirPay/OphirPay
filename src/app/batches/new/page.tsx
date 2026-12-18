@@ -568,7 +568,7 @@ export default function NewBatchPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
+            <button type="button"
               onClick={reset}
               className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors min-h-[44px]"
             >
@@ -615,7 +615,7 @@ export default function NewBatchPage() {
             {result.message}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
+            <button type="button"
               onClick={reset}
               className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors min-h-[44px]"
             >
@@ -823,7 +823,7 @@ export default function NewBatchPage() {
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 Enter recipients manually
               </p>
-              <button
+              <button type="button"
                 onClick={addRecipient}
                 disabled={isSubmitting || recipients.length >= 50}
                 className="inline-flex items-center gap-1.5 text-sm text-ophir-600 dark:text-ophir-400 hover:text-ophir-700 dark:hover:text-ophir-300 font-medium disabled:opacity-50 transition-colors min-h-[44px]"
@@ -909,7 +909,7 @@ export default function NewBatchPage() {
         )}
 
         {/* Submit */}
-        <button
+        <button type="button"
           onClick={handleSend}
           disabled={isSubmitting || (mode === "csv" ? !csvValid : hasInvalidMemo)}
           className="w-full py-3 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white font-medium text-sm hover:from-ophir-700 hover:to-stellar disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 shadow-lg shadow-ophir-500/25 active:scale-[0.98] flex items-center justify-center gap-2"
@@ -1020,7 +1020,7 @@ function RecipientRow({
           Recipient #{index + 1}
         </span>
         {canRemove && (
-          <button
+          <button type="button"
             onClick={() => onRemove(recipient.id)}
             disabled={disabled}
             className="px-3 py-2 text-xs text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 disabled:opacity-50 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"

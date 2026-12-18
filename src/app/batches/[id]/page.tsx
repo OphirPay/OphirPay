@@ -55,7 +55,7 @@ export default function BatchDetailPage() {
             {error || "Batch not found"}
           </p>
           <div className="flex gap-3 mt-2">
-            <button
+            <button type="button"
               onClick={() => refetch()}
               className="text-sm text-red-600 dark:text-red-400 underline"
             >
@@ -88,7 +88,7 @@ export default function BatchDetailPage() {
             </div>
             <div className="flex items-center gap-3">
               {batch.progress.failed > 0 && (
-                <button
+                <button type="button"
                   onClick={handleRetry}
                   disabled={retryMutation.isPending}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-500 text-white text-sm font-medium hover:bg-amber-600 transition-colors active:scale-95 disabled:opacity-50"

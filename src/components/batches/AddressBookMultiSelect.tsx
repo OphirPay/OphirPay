@@ -201,7 +201,7 @@ export function AddressBookMultiSelect({
             XLM
           </span>
         </div>
-        <button
+        <button type="button"
           onClick={handleAdd}
           disabled={disabled || selectableSelected.length === 0}
           className="px-4 py-2 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

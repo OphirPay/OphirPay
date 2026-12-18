@@ -2,6 +2,7 @@
 
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { getFeeCollector,getFeeConfig } from "@/lib/contract-advanced";
+import { logger } from "@/lib/logger";
 
 export const MAX_FEE_BPS = 1000; // 10%
 
@@ -93,7 +94,7 @@ export async function readFeeConfigFromContract(sourcePublicKey: string): Promis
     }
     return null;
   } catch (error) {
-    console.error("Failed to read fee config from contract:", error);
+    logger.error("Failed to read fee config from contract", { error: error instanceof Error ? error.message : String(error) });
     return null;
   }
 }
@@ -110,7 +111,7 @@ export async function readFeeCollectorFromContract(sourcePublicKey: string): Pro
     }
     return null;
   } catch (error) {
-    console.error("Failed to read fee collector from contract:", error);
+    logger.error("Failed to read fee collector from contract", { error: error instanceof Error ? error.message : String(error) });
     return null;
   }
 }

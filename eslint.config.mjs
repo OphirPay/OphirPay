@@ -53,6 +53,41 @@ const eslintConfig = [
     },
   },
   {
+    // Server code goes through src/lib/logger.ts instead of console.* (#2258).
+    files: ["src/lib/**/*.{ts,tsx}", "src/app/api/**/*.{ts,tsx}"],
+    rules: {
+      "no-console": ["error", { allow: [] }],
+    },
+  },
+  {
+    // The logger and Sentry shim are the console sink; error boundaries report to the browser console.
+    files: [
+      "src/lib/logger.ts",
+      "src/lib/sentry.ts",
+      "src/app/error.tsx",
+      "src/app/global-error.tsx",
+    ],
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
+    // Redis/backend start-up notices and dev-only diagnostics that predate the shared logger.
+    // Disabled here with a reason rather than rewritten; migrate to logger and drop entries.
+    files: [
+      "src/lib/analytics-events.ts",
+      "src/lib/api-cache.ts",
+      "src/lib/audit.ts",
+      "src/lib/rate-limit.ts",
+      "src/lib/session-revocation.ts",
+      "src/lib/stellar.ts",
+      "src/lib/web-vitals.ts",
+    ],
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
     files: ["scripts/**/*.{js,mjs,cjs,ts}"],
     languageOptions: {
       globals: {

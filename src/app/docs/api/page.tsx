@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { load } from "js-yaml";
 import type { Metadata } from "next";
 
+import { logger } from "@/lib/logger";
+
 import { ApiDocsClient, type OpenApiSpecData } from "./ApiDocsClient";
 
 export const metadata: Metadata = {
@@ -24,7 +26,9 @@ export default function ApiDocsPage() {
       spec = load(rawYaml) as OpenApiSpecData;
     }
   } catch (err) {
-    console.error("Failed to read docs/openapi.yaml on server:", err);
+    logger.error("Failed to read docs/openapi.yaml on server", {
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 
   return <ApiDocsClient initialSpec={spec} />;

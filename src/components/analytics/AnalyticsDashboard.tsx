@@ -97,7 +97,7 @@ export function AnalyticsDashboard() {
             On-chain payment metrics from the OphirPay Soroban contract
           </p>
         </div>
-        <button
+        <button type="button"
           onClick={load}
           disabled={loading}
           className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 transition-colors"
@@ -109,7 +109,7 @@ export function AnalyticsDashboard() {
       {error && (
         <div className="p-4 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30">
           <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
-          <button onClick={load} className="mt-2 text-sm text-red-600 dark:text-red-400 underline">
+          <button type="button" onClick={load} className="mt-2 text-sm text-red-600 dark:text-red-400 underline">
             Try again
           </button>
         </div>

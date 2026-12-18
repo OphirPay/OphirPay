@@ -78,7 +78,6 @@ const eslintConfig = [
       "src/lib/analytics-events.ts",
       "src/lib/api-cache.ts",
       "src/lib/audit.ts",
-      "src/lib/prisma-logger.ts",
       "src/lib/rate-limit.ts",
       "src/lib/session-revocation.ts",
       "src/lib/stellar.ts",

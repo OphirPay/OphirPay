@@ -172,7 +172,7 @@ export default function TreasuryDashboard() {
               }
               icon="⭐"
               trend={
-                <button
+                <button type="button"
                   onClick={fetchBalance}
                   className="text-xs text-ophir-600 dark:text-ophir-400 hover:underline"
                 >
@@ -332,7 +332,7 @@ export default function TreasuryDashboard() {
               <p className="text-sm text-red-700 dark:text-red-400 mb-2">
                 Failed to load on-chain data: {error}
               </p>
-              <button
+              <button type="button"
                 onClick={() => loadOnChain()}
                 className="text-sm text-red-600 dark:text-red-400 underline hover:no-underline font-medium"
               >

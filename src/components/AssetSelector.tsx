@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { TrustlineModal } from "@/components/wallet/TrustlineModal";
+import { useOnClickOutside } from "@/hooks/useOnClickOutside";
 import { useXlmPrice } from "@/hooks/usePrice";
 import {
   type ClientAssetMetadata,
@@ -148,6 +149,9 @@ export function AssetSelector({
   const [metadata, setMetadata] = useState<Record<string, ClientAssetMetadata | null>>({});
 
   const balanceGeneration = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useOnClickOutside(rootRef, () => setOpen(false), open);
   const fetchBalances = useCallback(async () => {
     if (!publicKey) return;
     const generation = ++balanceGeneration.current;
@@ -288,9 +292,22 @@ export function AssetSelector({
   const visibleAssets = filterAssets(assets, query, labelFor);
 
   return (
-    <div className={cn("relative", className)}>
+    <div
+      ref={rootRef}
+      className={cn("relative", className)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => !disabled && setOpen(!open)}
         disabled={disabled}
         className={cn(
@@ -337,7 +354,6 @@ export function AssetSelector({
 
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-xl py-1 animate-fade-in">
             <div className="px-3 pt-2 pb-1">
               <input

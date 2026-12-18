@@ -10,6 +10,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { NetworkStatusBanner } from "@/components/NetworkStatusBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { QueryProvider } from "@/components/QueryProvider";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import { Sidebar } from "@/components/Sidebar";
 import { ToastProvider } from "@/components/ui/Toast";
 import { MultiWalletProvider } from "@/hooks/useMultiWallet";
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </main>
             </div>
           </div>
+          <ScrollToTop />
         </ToastProvider>
       </MultiWalletProvider>
       </QueryProvider>

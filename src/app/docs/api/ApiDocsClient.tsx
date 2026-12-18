@@ -436,7 +436,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
       <div className="p-8 max-w-2xl mx-auto my-12 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-xl">
         <h2 className="text-xl font-bold text-rose-700 dark:text-rose-400 mb-2">Error Loading OpenAPI Specification</h2>
         <p className="text-gray-700 dark:text-gray-300 mb-4">{specError}</p>
-        <button
+        <button type="button"
           onClick={() => window.location.reload()}
           className="px-4 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 font-medium"
         >
@@ -554,7 +554,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
                 }}
                 className="flex-1 bg-gray-50 dark:bg-gray-950 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-ophir-500 focus:outline-none"
               />
-              <button
+              <button type="button"
                 onClick={() => setAuthSaved(true)}
                 disabled={!authToken}
                 className="px-3 py-2 rounded-lg text-xs font-semibold bg-ophir-600 text-white hover:bg-ophir-700 disabled:opacity-50 transition"
@@ -562,7 +562,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
                 Save
               </button>
               {authToken && (
-                <button
+                <button type="button"
                   onClick={() => {
                     setAuthToken("");
                     setAuthSaved(false);
@@ -602,7 +602,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
               className="w-full bg-gray-50 dark:bg-gray-950 border border-gray-300 dark:border-gray-700 rounded-lg pl-9 pr-8 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-ophir-500 focus:outline-none"
             />
             {searchQuery && (
-              <button
+              <button type="button"
                 onClick={() => setSearchQuery("")}
                 className="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
@@ -616,7 +616,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
             {["ALL", "GET", "POST", "PUT", "PATCH", "DELETE"].map((m) => {
               const active = selectedMethod === m;
               return (
-                <button
+                <button type="button"
                   key={m}
                   onClick={() => setSelectedMethod(m)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
@@ -633,13 +633,13 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
 
           {/* Action buttons */}
           <div className="flex items-center gap-2">
-            <button
+            <button type="button"
               onClick={() => toggleAll(true)}
               className="px-3 py-1.5 text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg transition"
             >
               Expand All
             </button>
-            <button
+            <button type="button"
               onClick={() => toggleAll(false)}
               className="px-3 py-1.5 text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg transition"
             >
@@ -651,7 +651,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
         {/* Tag Filters */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 text-xs">
           <span className="text-gray-400 font-semibold uppercase tracking-wider text-[10px] shrink-0">Tags:</span>
-          <button
+          <button type="button"
             onClick={() => setSelectedTag("ALL")}
             className={`px-2.5 py-1 rounded-md shrink-0 font-medium transition ${
               selectedTag === "ALL"
@@ -665,7 +665,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
             const count = operations.filter((op) => op.tag === tag).length;
             const active = selectedTag === tag;
             return (
-              <button
+              <button type="button"
                 key={tag}
                 onClick={() => setSelectedTag(tag)}
                 className={`px-2.5 py-1 rounded-md shrink-0 font-medium transition ${
@@ -693,7 +693,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
             <p className="text-gray-500 dark:text-gray-400 text-base font-medium">
               No API endpoints matched your query &ldquo;{searchQuery}&rdquo;.
             </p>
-            <button
+            <button type="button"
               onClick={() => {
                 setSearchQuery("");
                 setSelectedMethod("ALL");
@@ -908,7 +908,7 @@ export function ApiDocsClient({ initialSpec }: { initialSpec?: OpenApiSpecData |
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
-                          <button
+                          <button type="button"
                             onClick={() => executeRequest(op)}
                             disabled={result?.loading}
                             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold bg-ophir-600 text-white hover:bg-ophir-700 disabled:opacity-50 transition shadow-sm"

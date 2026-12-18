@@ -84,7 +84,7 @@ export function EventFeed() {
         <div className="flex items-center gap-3">
           {/* View toggle */}
           <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <button
+            <button type="button"
               onClick={() => setViewMode("live")}
               className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                 viewMode === "live"
@@ -94,7 +94,7 @@ export function EventFeed() {
             >
               {transport === "ws" ? "WS Live" : "SSE Live"}
             </button>
-            <button
+            <button type="button"
               onClick={() => setViewMode("onchain")}
               className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                 viewMode === "onchain"

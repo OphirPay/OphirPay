@@ -35,6 +35,8 @@ const eslintConfig = [
       ],
       "simple-import-sort/exports": "error",
       "radix": "error",
+      // Explicit button type; start as warn until remaining areas are fixed.
+      "react/button-has-type": "warn",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
         "warn",

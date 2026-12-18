@@ -154,6 +154,27 @@ describe("AssetSelector search", () => {
   });
 });
 
+describe("AssetSelector dismissal", () => {
+  it("closes on Escape and returns focus to the trigger", () => {
+    const search = renderOpen();
+
+    fireEvent.keyDown(search, { key: "Escape" });
+
+    expect(screen.queryByLabelText("Search assets")).not.toBeInTheDocument();
+    const trigger = screen.getByRole("button");
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("still closes when clicking outside", () => {
+    renderOpen();
+
+    fireEvent.mouseDown(document.body);
+
+    expect(screen.queryByLabelText("Search assets")).not.toBeInTheDocument();
+  });
+});
+
 // ═══════════════════════════════════════════════════════════════
 // Pure filter
 // ═══════════════════════════════════════════════════════════════

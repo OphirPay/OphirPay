@@ -12,10 +12,12 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import {
   fetchOnChainPayment,
   type OnChainPayment,
 } from "@/lib/contracts";
+import { detailTitle } from "@/lib/page-titles";
 import {
   derivePaymentLifecycle,
   type LifecycleInput,
@@ -89,6 +91,7 @@ function DetailRow({
 export default function PaymentDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
+  usePageTitle(detailTitle("Payment", id));
   const numericId = /^\d+$/.test(id) ? Number(id) : NaN;
   // On-chain IDs are u64 — beyond Number.MAX_SAFE_INTEGER the Number
   // conversion loses precision and could look up the wrong record. Reject

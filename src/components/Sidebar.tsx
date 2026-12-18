@@ -22,11 +22,13 @@ import {
 } from "@/components/ui/Icon";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { MEDIA } from "@/lib/responsive";
+import { ROUTES } from "@/lib/route-paths";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/", label: "Treasury", Icon: DashboardIcon },
   { href: "/send", label: "Send", Icon: SendIcon },
+  { href: ROUTES.RECEIVE, label: "Receive", Icon: ReceiveIcon },
   { href: "/address-book", label: "Address Book", Icon: AddressBookIcon },
   { href: "/payments", label: "Payments", Icon: PaymentsIcon },
   { href: "/escrows", label: "Escrows", Icon: EscrowIcon },
@@ -38,6 +40,7 @@ const navItems = [
   { href: "/contracts", label: "Contracts", Icon: ContractsIcon },
   { href: "/analytics", label: "Analytics", Icon: AnalyticsIcon },
   { href: "/keys", label: "API Keys", Icon: ApiKeysIcon },
+  { href: ROUTES.API_DOCS, label: "API Docs", Icon: ApiDocsIcon },
   { href: "/events", label: "Events", Icon: EventsIcon },
   { href: "/multisig", label: "Multisig", Icon: MultisigIcon },
   { href: "/governance", label: "Governance", Icon: GovernanceIcon },
@@ -55,6 +58,12 @@ function ApiKeysIcon({ className }: { className?: string }) {
   return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 19.5a7.5 7.5 0 0115 0M15 8.25l3 3m0 0l2.25-2.25M18 11.25l-2.25 2.25" /></svg>;
 }
 
+function ReceiveIcon({ className }: { className?: string }) {
+  return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>;
+}
+function ApiDocsIcon({ className }: { className?: string }) {
+  return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg>;
+}
 function EscrowIcon({ className }: { className?: string }) {
   return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M12 3l8.25 4.5v9L12 21l-8.25-4.5v-9L12 3zm0 0v9m0 9v-9m8.25-4.5L12 12 3.75 7.5" /></svg>;
 }

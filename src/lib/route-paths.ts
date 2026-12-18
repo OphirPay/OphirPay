@@ -4,6 +4,7 @@
 export const ROUTES = {
   HOME: "/",
   SEND: "/send",
+  RECEIVE: "/receive",
   PAYMENTS: "/payments",
   BATCHES: "/batches",
   BATCH_DETAIL: "/batches/[id]",
@@ -18,6 +19,7 @@ export const ROUTES = {
   GOVERNANCE: "/governance",
   RBAC: "/rbac",
   KEYS: "/keys",
+  API_DOCS: "/docs/api",
   FEE_CONFIG: "/fee-config",
   TIMELOCK: "/timelock",
   POLICY_VERSIONS: "/policy-versions",

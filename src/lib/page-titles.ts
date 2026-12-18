@@ -34,6 +34,10 @@ export const PAGE_TITLES = {
   POLICY_VERSIONS: "Policy Versions",
   MULTISIG: "Multisig",
   GOVERNANCE: "Governance",
+  ADDRESS_BOOK: "Address Book",
+  API_KEYS: "API Keys",
+  RECEIVE: "Receive Payment",
+  PAUSE_CONTROLS: "Pause Controls",
 } as const;
 
 export const PAGE_DESCRIPTIONS = {
@@ -60,4 +64,18 @@ export const PAGE_DESCRIPTIONS = {
   POLICY_VERSIONS: "Review the version history of fee and multisig configuration.",
   MULTISIG: "Configure multisig signers and approve/execute multi-sig payments.",
   GOVERNANCE: "Create proposals and vote on DAO-governed contract actions.",
+  ADDRESS_BOOK: "Save and manage frequently used Stellar recipient addresses.",
+  API_KEYS: "Create, scope, and revoke API keys for programmatic access.",
+  RECEIVE: "Share your Stellar address and QR code to receive payments.",
+  PAUSE_CONTROLS: "View and change the pause state of the OphirPay contracts.",
 } as const;
+
+/**
+ * Title for a detail page, with a shortened resource id so several open tabs
+ * can be told apart, e.g. `detailTitle("Payment", "3f2a9c01-77b2")`.
+ */
+export function detailTitle(label: string, id: string | null | undefined): string {
+  if (!id) return label;
+  const short = id.length > 12 ? `${id.slice(0, 6)}…${id.slice(-4)}` : id;
+  return `${label} ${short}`;
+}

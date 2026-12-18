@@ -244,7 +244,7 @@ export default function FeeConfigPage() {
                 </p>
               )}
             </div>
-            <button
+            <button type="button"
               onClick={() => setTxStatus(null)}
               className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               aria-label="Dismiss transaction status"

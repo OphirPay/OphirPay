@@ -329,27 +329,27 @@ export default function WebhooksPage() {
                       >
                         Dashboard
                       </Link>
-                      <button
+                      <button type="button"
                         onClick={() => handleReplay(wh.id)}
                         disabled={replaying === wh.id || !wh.isActive}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-ophir-700 dark:text-ophir-300 hover:bg-ophir-50 dark:hover:bg-ophir-950/30 border border-ophir-200 dark:border-ophir-800 transition-colors disabled:opacity-50"
                       >
                         {replaying === wh.id ? "Replaying..." : "Replay"}
                       </button>
-                      <button
+                      <button type="button"
                         onClick={() => setExpandedId(expandedId === wh.id ? null : wh.id)}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 transition-colors"
                       >
                         {expandedId === wh.id ? "Hide" : "Deliveries"}
                       </button>
-                      <button
+                      <button type="button"
                         onClick={() => startRotate(wh)}
                         disabled={rotating}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 border border-amber-200 dark:border-amber-800 transition-colors disabled:opacity-50"
                       >
                         Rotate Secret
                       </button>
-                      <button
+                      <button type="button"
                         onClick={() => handleDelete(wh.id)}
                         disabled={deleting === wh.id}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 border border-red-200 dark:border-red-800 transition-colors disabled:opacity-50"
@@ -451,7 +451,7 @@ export default function WebhooksPage() {
         size="md"
         footer={
           newSecret ? (
-            <button
+            <button type="button"
               onClick={resetForm}
               className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
             >
@@ -459,14 +459,14 @@ export default function WebhooksPage() {
             </button>
           ) : (
             <>
-              <button
+              <button type="button"
                 onClick={resetForm}
                 disabled={submitting}
                 className="px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button
+              <button type="button"
                 onClick={handleCreate}
                 disabled={submitting}
                 className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white text-sm font-medium hover:from-ophir-700 hover:to-stellar transition-all disabled:opacity-50 flex items-center gap-2"
@@ -601,7 +601,7 @@ export default function WebhooksPage() {
         size="md"
         footer={
           rotatedSecret ? (
-            <button
+            <button type="button"
               onClick={closeRotate}
               className="px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
             >
@@ -609,14 +609,14 @@ export default function WebhooksPage() {
             </button>
           ) : (
             <>
-              <button
+              <button type="button"
                 onClick={closeRotate}
                 disabled={rotating}
                 className="px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button
+              <button type="button"
                 onClick={confirmRotate}
                 disabled={rotating}
                 className="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium transition-all disabled:opacity-50 flex items-center gap-2"

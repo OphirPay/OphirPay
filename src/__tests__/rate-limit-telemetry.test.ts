@@ -3,7 +3,8 @@
 import { NextRequest } from "next/server";
 import { afterEach,describe, expect, it, vi } from "vitest";
 
-import * as ratelimit from "@/lib/ratelimit";
+import * as rateLimit from "@/lib/rate-limit";
+import * as rateLimitHeaders from "@/lib/rate-limit-headers";
 
 describe("Rate Limit Telemetry & Headers (#1958)", () => {
   afterEach(() => {
@@ -11,11 +12,11 @@ describe("Rate Limit Telemetry & Headers (#1958)", () => {
     vi.resetModules();
   });
 
-  it("exports rate limit utilities via src/lib/ratelimit barrel module", () => {
-    expect(ratelimit.getRateLimitHeaders).toBeDefined();
-    expect(ratelimit.getRateLimitExceededHeaders).toBeDefined();
-    expect(ratelimit.rateLimitInfoFromResult).toBeDefined();
-    expect(ratelimit.InMemoryRateLimitStore).toBeDefined();
+  it("exports rate limit utilities from rate-limit and rate-limit-headers", () => {
+    expect(rateLimitHeaders.getRateLimitHeaders).toBeDefined();
+    expect(rateLimitHeaders.getRateLimitExceededHeaders).toBeDefined();
+    expect(rateLimitHeaders.rateLimitInfoFromResult).toBeDefined();
+    expect(rateLimit.InMemoryRateLimitStore).toBeDefined();
   });
 
   it("includes X-RateLimit-Limit, X-RateLimit-Remaining, and X-RateLimit-Reset on normal API responses", async () => {

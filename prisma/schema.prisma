@@ -229,8 +229,8 @@ model Payment {
   /// Refund ledger rows attached to this payment (see Refund).
   refunds           Refund[]
 
-  /// Speeds up "all payments for a user".
-  @@index([userId])
+  /// Speeds up newest-first payment lists and all payments for a user.
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   /// Speeds up status-filtered queries (dashboard stats, webhook dispatch).
   @@index([status])
   /// Speeds up "all payments in a batch".
@@ -301,8 +301,8 @@ model Batch {
   /// Child payments belonging to this batch (see Payment).
   payments    Payment[]
 
-  /// Speeds up "all batches for a user".
-  @@index([userId])
+  /// Speeds up newest-first batch lists and all batches for a user.
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   /// Speeds up status-filtered batch lists.
   @@index([status])
   @@unique([userId, idempotencyKey])

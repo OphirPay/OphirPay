@@ -67,7 +67,7 @@ export function Header() {
           <KeyboardShortcutsHelp />
           <NotificationCenter />
           {/* Dark mode toggle */}
-          <button
+          <button type="button"
             onClick={toggle}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             title={isDark ? "Switch to light mode" : "Switch to dark mode"}

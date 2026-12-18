@@ -275,7 +275,7 @@ export function Sidebar() {
           (768–1024px): on tablets the static sidebar used to squeeze data
           grids, so above `sm` and below `lg` the navigation is an on-demand
           slide-out drawer and the content keeps the full viewport width. */}
-      <button
+      <button type="button"
         onClick={() => setMobileOpen(!mobileOpen)}
         className="lg:hidden fixed top-3 left-3 z-50 p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-md"
         aria-label="Toggle menu"

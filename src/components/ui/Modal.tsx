@@ -197,7 +197,7 @@ export function Modal({
                 </p>
               )}
             </div>
-            <button
+            <button type="button"
               onClick={onClose}
               aria-label="Close dialog"
               className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"

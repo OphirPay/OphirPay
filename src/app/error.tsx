@@ -34,7 +34,7 @@ export default function ErrorPage({
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
           {error.message || "An unexpected error occurred. Please try again."}
         </p>
-        <button
+        <button type="button"
           onClick={reset}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-ophir-600 to-stellar-dark text-white text-sm font-medium hover:from-ophir-700 hover:to-stellar transition-all shadow-lg shadow-ophir-500/25"
         >

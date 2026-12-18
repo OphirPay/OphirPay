@@ -115,7 +115,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
               {this.state.error?.message || "An unexpected error occurred."}
             </p>
-            <button
+            <button type="button"
               onClick={this.reset}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
             >

@@ -16,6 +16,7 @@ import {
 import {
   badRequestError,
   handleApiError,
+  requireJsonContentType,
   sensitiveSuccessResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -91,6 +92,9 @@ export const GET = withMetrics("GET /api/keys", withRequestLogging(async functio
  */
 export const POST = withMetrics("POST /api/keys", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 
@@ -215,6 +219,9 @@ export const PATCH = withMetrics("PATCH /api/keys", __ophir_PATCH);
 
 async function __ophir_PATCH(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

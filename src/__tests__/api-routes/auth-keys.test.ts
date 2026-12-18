@@ -118,6 +118,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       );
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ publicKey: VALID_STELLAR_PK }),
       });
       const res = await postSession(req);
@@ -127,6 +128,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
     it("returns 400 when public key is invalid", async () => {
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ publicKey: "bad_pk" }),
       });
       const res = await postSession(req);
@@ -136,6 +138,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
     it("returns 401 when proof is missing and no existing session exists", async () => {
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ publicKey: VALID_STELLAR_PK }),
       });
       const res = await postSession(req);
@@ -149,7 +152,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       const cookieHeader = `ophirpay_session=${authSession.createSessionToken(otherKey, "TESTNET")}`;
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
-        headers: { cookie: cookieHeader },
+        headers: { "Content-Type": "application/json", cookie: cookieHeader },
         body: JSON.stringify({ publicKey: VALID_STELLAR_PK }),
       });
       const res = await postSession(req);
@@ -162,7 +165,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       const cookieHeader = `ophirpay_session=${authSession.createSessionToken(VALID_STELLAR_PK, "TESTNET")}`;
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
-        headers: { cookie: cookieHeader },
+        headers: { "Content-Type": "application/json", cookie: cookieHeader },
         body: JSON.stringify({ publicKey: VALID_STELLAR_PK, network: "PUBLIC" }),
       });
       const res = await postSession(req);
@@ -180,7 +183,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       const cookieHeader = `ophirpay_session=${authSession.createSessionToken(VALID_STELLAR_PK, "TESTNET")}`;
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
-        headers: { cookie: cookieHeader },
+        headers: { "Content-Type": "application/json", cookie: cookieHeader },
         body: JSON.stringify({ publicKey: VALID_STELLAR_PK, network: "TESTNET" }),
       });
       const res = await postSession(req);
@@ -195,6 +198,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       vi.mocked(challengeLib.verifyChallengeToken).mockReturnValueOnce(false);
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           publicKey: VALID_STELLAR_PK,
           challenge: "invalid_token",
@@ -212,6 +216,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       vi.mocked(challengeLib.verifyWalletSignature).mockReturnValueOnce(false);
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           publicKey: VALID_STELLAR_PK,
           challenge: "valid_token",
@@ -229,6 +234,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       vi.mocked(challengeLib.verifyWalletSignature).mockReturnValueOnce(true);
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           publicKey: VALID_STELLAR_PK,
           network: "TESTNET",
@@ -290,6 +296,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       const res = await postKeys(
         new Request("http://localhost/api/keys", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "My Key" }),
         })
       );
@@ -301,6 +308,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       const res = await postKeys(
         new Request("http://localhost/api/keys", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "" }),
         })
       );
@@ -318,6 +326,7 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       const res = await postKeys(
         new Request("http://localhost/api/keys", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "Test Key" }),
         })
       );

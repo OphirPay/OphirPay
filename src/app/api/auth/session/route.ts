@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {
   badRequestError,
+  requireJsonContentType,
   sensitiveSuccessResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -39,6 +40,9 @@ import { revokeWalletSessions } from "@/lib/session-revocation";
 import { isValidStellarAddress } from "@/lib/stellar";
 
 export const POST = withMetrics("POST /api/auth/session", withRequestLogging(async function POST(request: Request) {
+  const contentTypeError = requireJsonContentType(request);
+  if (contentTypeError) return contentTypeError;
+
   const csrfError = verifyCsrf(request);
   if (csrfError) return csrfError;
 

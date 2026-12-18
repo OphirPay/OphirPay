@@ -11,12 +11,14 @@ import { Card } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { useWallet } from "@/hooks/useMultiWallet";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import {
   emergencyPauseAll,
   emergencyUnpauseAll,
   type PauseScopeValue,
   setScopePaused,
 } from "@/lib/contract-advanced";
+import { PAGE_TITLES } from "@/lib/page-titles";
 import { getStellarExplorerUrl } from "@/lib/stellar";
 import { shortenAddress } from "@/lib/utils";
 
@@ -44,6 +46,7 @@ const PAUSE_SCOPES: { id: number; label: string; description: string }[] = [
 ];
 
 export default function PauseControlsPage() {
+  usePageTitle(PAGE_TITLES.PAUSE_CONTROLS);
   const toast = useToast();
   const { wallet } = useWallet();
   const queryClient = useQueryClient();

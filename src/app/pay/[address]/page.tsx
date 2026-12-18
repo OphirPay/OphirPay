@@ -2,7 +2,7 @@
 
 import { notFound } from "next/navigation";
 
-import { expireDuePaymentRequests } from "@/lib/payment-request-lifecycle";
+import { isPaymentRequestOverdue } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { buildSep7PayUri } from "@/lib/stellar-uri";
@@ -76,12 +76,14 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
   }
 
   if (requestId) {
-    await expireDuePaymentRequests();
     const paymentRequest = await prisma.paymentRequest.findUnique({
       where: { id: requestId },
     });
     if (!paymentRequest || paymentRequest.recipientAddress !== address) notFound();
 
+    const effectiveStatus = isPaymentRequestOverdue(paymentRequest)
+      ? "EXPIRED"
+      : paymentRequest.status;
     const requestAmount = paymentRequest.amount.toString();
     const sendSearch = new URLSearchParams({
       dest: address,
@@ -93,11 +95,11 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
       sendSearch.set("assetIssuer", paymentRequest.assetIssuer);
     }
     const statusLabel =
-      paymentRequest.status === "PAID"
+      effectiveStatus === "PAID"
         ? "This invoice has been paid."
-        : paymentRequest.status === "EXPIRED"
+        : effectiveStatus === "EXPIRED"
           ? "This invoice has expired and can no longer be paid."
-          : paymentRequest.status === "CANCELLED"
+          : effectiveStatus === "CANCELLED"
             ? "This invoice was cancelled."
             : null;
     const paymentUri = buildSep7PayUri({

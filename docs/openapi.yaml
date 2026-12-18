@@ -2935,7 +2935,26 @@ paths:
                   description: Max schedules to process this run
       responses:
         "200":
-          description: Processed run summary
+          description: Processed run summary ({ claimed, created, duplicates, skipped })
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    required: [claimed, created, duplicates, skipped]
+                    properties:
+                      claimed:
+                        type: integer
+                      created:
+                        type: integer
+                      duplicates:
+                        type: integer
+                      skipped:
+                        type: integer
         "401":
           $ref: "#/components/responses/Unauthorized"
 

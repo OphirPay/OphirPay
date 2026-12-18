@@ -78,6 +78,10 @@ export async function POST(
     if (until && Number.isNaN(until.getTime())) {
       return badRequestError("Invalid until date");
     }
+    const earliestAllowed = new Date(Date.now() - REPLAY_MAX_DAYS * 24 * 60 * 60 * 1000);
+    if (since && since.getTime() < earliestAllowed.getTime()) {
+      return badRequestError(`Replay range cannot exceed ${REPLAY_MAX_DAYS} days`);
+    }
 
     const selection = await selectEventsForReplay({
       userId: auth.userId,

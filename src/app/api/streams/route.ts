@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { nativeToScVal } from "@stellar/stellar-sdk";
 
-import { badRequestError, handleApiError, successResponse, unauthorizedError } from "@/lib/api-response";
+import {
+  badRequestError,
+  handleApiError,
+  requireJsonContentType,
+  successResponse,
+  unauthorizedError,
+} from "@/lib/api-response";
 import { requireIdempotencyKey, withIdempotency } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
@@ -51,6 +57,9 @@ export const GET = withMetrics("GET /api/streams", withRequestLogging(async func
  */
 export const POST = withMetrics("POST /api/streams", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

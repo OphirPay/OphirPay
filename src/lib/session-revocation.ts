@@ -25,6 +25,8 @@
  * revocation working per-instance rather than failing closed on every request.
  */
 
+import { logger } from "@/lib/logger";
+
 /** Must match `SESSION_TTL_MS` in `auth-session.ts` (asserted by the test suite). */
 export const REVOCATION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -100,13 +102,12 @@ function ensureRedis(): Promise<void> {
       client.on?.("error", () => {});
       await client.connect();
       redis = client;
-      console.log("[session-revocation] Using Redis backend");
+      logger.info("[session-revocation] Using Redis backend");
     } catch (err) {
       redisUnavailable = true;
-      console.warn(
-        "[session-revocation] Redis unavailable — revocation is per-instance.",
-        String(err)
-      );
+      logger.warn("[session-revocation] Redis unavailable — revocation is per-instance.", {
+        error: String(err),
+      });
     } finally {
       connecting = null;
     }
@@ -124,10 +125,9 @@ async function withRedis<T>(
   try {
     return await op(redis);
   } catch (err) {
-    console.warn(
-      "[session-revocation] Redis operation failed — disabling shared revocation.",
-      String(err)
-    );
+    logger.warn("[session-revocation] Redis operation failed — disabling shared revocation.", {
+      error: String(err),
+    });
     redis = null;
     redisUnavailable = true;
     return fallback;

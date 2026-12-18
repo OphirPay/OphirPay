@@ -14,7 +14,7 @@ import {
   InMemoryRateLimitStore,
   type RateLimitResult,
   RedisRateLimitStore,
-} from "@/lib/ratelimit";
+} from "@/lib/rate-limit";
 
 const LIMIT = 5;
 const WINDOW_MS = 60_000;

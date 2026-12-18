@@ -104,18 +104,15 @@ export default defineConfig({
         "src/hooks/useErrorTracker.ts", // Browser-only
         "src/hooks/useKeyboardShortcuts.ts", // Browser-only
         "src/hooks/useLocalStorage.ts", // Browser-only
-        "src/lib/ab-test.ts", // E2E-only
         "src/lib/address-book.ts", // Browser-only
         "src/lib/api-cache.ts", // E2E-only
         "src/lib/audit.ts", // E2E-only
         "src/lib/batch-validator.ts", // E2E-only
-        "src/lib/chart-data.ts", // E2E-only
         "src/lib/client-auth.ts", // E2E-only
         "src/lib/client-version.ts", // E2E-only
         "src/lib/csv-import.ts", // Browser-only
         "src/lib/payment-link.ts", // E2E-only
         "src/lib/prisma-logger.ts", // E2E-only
-        "src/lib/query-params.ts", // Browser-only
         "src/lib/soft-delete.ts", // E2E-only
         "src/components/ui/index.ts", // Re-export index
         "src/hooks/index.ts", // Re-export index

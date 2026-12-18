@@ -2,6 +2,7 @@
 import { serverError,successResponse } from "@/lib/api-response";
 import { getAppVersionInfo } from "@/lib/app-version";
 import { OPHIRPAY_CONTRACT_ID } from "@/lib/contracts";
+import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { getRedisRestConfig } from "@/lib/rate-limit";
@@ -173,7 +174,9 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
       await prisma.$queryRaw`SELECT 1`;
       dbLatency = Date.now() - start;
     } catch (err) {
-      console.error("[HealthCheck] Database connection failed:", err);
+      logger.error("[HealthCheck] Database connection failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
       dbStatus = "error";
     }
 

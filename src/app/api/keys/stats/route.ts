@@ -3,13 +3,17 @@
 import { aggregateApiKeyUsageFromCounts } from "@/lib/api-key-usage";
 import { badRequestError, handleApiError,successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { withRequestLogging } from "@/lib/request-logging";
 
 const WINDOWS = { "24h": 24 * 60 * 60 * 1000, "7d": 7 * 24 * 60 * 60 * 1000, "30d": 30 * 24 * 60 * 60 * 1000 } as const;
 type UsageWindow = keyof typeof WINDOWS;
 
 /** GET /api/keys/stats?window=30d - request totals per owned API key. */
-export async function GET(request: Request) {
+export const GET = withMetrics(
+  "GET /api/keys/stats",
+  withRequestLogging(async function GET(request: Request) {
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError("Authentication required.");
@@ -50,4 +54,4 @@ export async function GET(request: Request) {
   } catch (err) {
     return handleApiError(err, "GET /api/keys/stats");
   }
-}
+}));

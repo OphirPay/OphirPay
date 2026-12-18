@@ -2,7 +2,9 @@
 
 import { handleApiError, successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
-import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
+import { CHAIN_READ_SOURCE, DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
+import { withMetrics } from "@/lib/metrics-middleware";
+import { withRequestLogging } from "@/lib/request-logging";
 
 /**
  * GET /api/pause-state — current pause state from the Soroban contract.
@@ -16,7 +18,9 @@ import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/l
  *   { paused: "unknown", available: false, scopes: [], error?: string }
  *     — simulation failed / unreachable
  */
-export async function GET(request: Request) {
+export const GET = withMetrics(
+  "GET /api/pause-state",
+  withRequestLogging(async function GET(request: Request) {
   try {
     const auth = await getAuthContext(request);
     if (!auth) {
@@ -68,4 +72,4 @@ export async function GET(request: Request) {
   } catch (err) {
     return handleApiError(err, "GET /api/pause-state");
   }
-}
+}));

@@ -29,6 +29,7 @@ import {
   recordSseConnectionDuration,
 } from "@/lib/metrics-counters";
 import { withMetrics } from "@/lib/metrics-middleware";
+import { withRequestLogging } from "@/lib/request-logging";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,9 @@ export const SSE_HEARTBEAT_MS = 15_000;
  */
 export const SSE_PING_INTERVAL_MS = 20_000;
 
-export const GET = withMetrics("GET /api/events", async function GET(request: Request) {
+export const GET = withMetrics(
+  "GET /api/events",
+  withRequestLogging(async function GET(request: Request) {
   let closed = false;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   let ping: ReturnType<typeof setInterval> | null = null;
@@ -136,4 +139,4 @@ export const GET = withMetrics("GET /api/events", async function GET(request: Re
       "X-Accel-Buffering": "no",
     },
   });
-});
+}));

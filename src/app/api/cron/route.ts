@@ -13,6 +13,7 @@ import { cleanupExpiredIdempotencyKeys } from "@/lib/db/cleanup";
 import { ERROR_CODES } from "@/lib/error-codes";
 import { logger } from "@/lib/logger";
 import { incApiKeyLogsPruned,incCronLogsPruned } from "@/lib/metrics-counters";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import {
@@ -516,11 +517,17 @@ async function runScheduledPayments(request: Request) {
 }
 
 /** Vercel Cron invokes scheduled paths with GET. */
-export const GET = withRequestLogging(async function GET(request: Request) {
-  return runScheduledPayments(request);
-});
+export const GET = withMetrics(
+  "GET /api/cron",
+  withRequestLogging(async function GET(request: Request) {
+    return runScheduledPayments(request);
+  }),
+);
 
 /** Same run, for external schedulers and manual triggering. */
-export const POST = withRequestLogging(async function POST(request: Request) {
-  return runScheduledPayments(request);
-});
+export const POST = withMetrics(
+  "POST /api/cron",
+  withRequestLogging(async function POST(request: Request) {
+    return runScheduledPayments(request);
+  }),
+);

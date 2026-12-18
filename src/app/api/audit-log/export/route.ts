@@ -11,6 +11,7 @@ import {
   toAuditLogFilters,
 } from "@/lib/audit-log";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
 
 /**
@@ -141,4 +142,4 @@ async function _GET(request: Request) {
   }
 }
 
-export const GET = withRequestLogging(withApiAuth(_GET, "admin"));
+export const GET = withMetrics("GET /api/audit-log/export", withRequestLogging(withApiAuth(_GET, "admin")));

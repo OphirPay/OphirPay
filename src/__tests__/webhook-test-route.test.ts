@@ -37,7 +37,7 @@ vi.mock("@/lib/webhook-deliver", () => ({
 const { POST } = await import("@/app/api/webhooks/[id]/test/route");
 
 const makeRequest = () =>
-  new Request("http://localhost/api/webhooks/wh-1/test", { method: "POST" });
+  new Request("http://localhost/api/webhooks/wh-1/test", { method: "POST", headers: { "Content-Type": "application/json" } });
 
 const callPost = async (id: string) => {
   const res = await POST(makeRequest(), { params: Promise.resolve({ id }) });

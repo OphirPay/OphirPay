@@ -2,6 +2,7 @@
 import {
   badRequestError,
   handleApiError,
+  requireJsonContentType,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -73,6 +74,9 @@ export const GET = withMetrics("GET /api/hooks", withRequestLogging(async functi
  */
 export const POST = withMetrics("POST /api/hooks", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

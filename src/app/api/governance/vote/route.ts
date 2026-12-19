@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { cacheDelete } from "@/lib/api-cache";
-import { handleApiError,successResponse, unauthorizedError } from "@/lib/api-response";
+import { handleApiError,requireJsonContentType,successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { voteOnProposal } from "@/lib/contract-advanced";
 import { verifyCsrf } from "@/lib/csrf";
@@ -21,6 +21,9 @@ function invalidateProposalCache(proposalId: number) {
  */
 export const POST = withMetrics("POST /api/governance/vote", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const auth = await getAuthContext(request);
     if (!auth) {
       return unauthorizedError(

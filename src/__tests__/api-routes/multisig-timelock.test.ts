@@ -82,6 +82,7 @@ describe("API Routes: Multisig & Timelock", () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       const res = await postMultisig(
         new Request("http://localhost/api/multisig", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ threshold: 2 }),
         })
@@ -98,6 +99,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postMultisig(
         new Request("http://localhost/api/multisig", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ caller: "G_ADMIN", threshold: 2, signers: ["G1"], enabled: true }),
         })
@@ -114,6 +116,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postMultisig(
         new Request("http://localhost/api/multisig", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({
             caller: "G_ADMIN",
@@ -133,7 +136,7 @@ describe("API Routes: Multisig & Timelock", () => {
     it("returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
       const res = await postApprove(
-        new Request("http://localhost/api/multisig/approve", { method: "POST" })
+        new Request("http://localhost/api/multisig/approve", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(401);
     });
@@ -146,7 +149,7 @@ describe("API Routes: Multisig & Timelock", () => {
         })
       );
       const res = await postApprove(
-        new Request("http://localhost/api/multisig/approve", { method: "POST" })
+        new Request("http://localhost/api/multisig/approve", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -155,6 +158,7 @@ describe("API Routes: Multisig & Timelock", () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       const res = await postApprove(
         new Request("http://localhost/api/multisig/approve", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ requestId: -1 }),
         })
@@ -171,6 +175,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postApprove(
         new Request("http://localhost/api/multisig/approve", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ requestId: 10 }),
         })
@@ -187,6 +192,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postApprove(
         new Request("http://localhost/api/multisig/approve", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ requestId: 10 }),
         })
@@ -208,6 +214,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postExecute(
         new Request("http://localhost/api/multisig/execute", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ requestId: 10 }),
         })
@@ -224,6 +231,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postExecute(
         new Request("http://localhost/api/multisig/execute", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ requestId: 10 }),
         })
@@ -244,6 +252,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postPropose(
         new Request("http://localhost/api/multisig/propose", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ payee: "G_PAYEE", amount: 100 }),
         })
@@ -261,6 +270,7 @@ describe("API Routes: Multisig & Timelock", () => {
 
       const res = await postPropose(
         new Request("http://localhost/api/multisig/propose", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ payee: "G_PAYEE", amount: 100 }),
         })

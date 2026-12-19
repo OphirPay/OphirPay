@@ -2,6 +2,7 @@
 import {
   badRequestError,
   handleApiError,
+  requireJsonContentType,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -23,6 +24,9 @@ export const PATCH = withMetrics("PATCH /api/hooks/[id]", withRequestLogging(asy
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

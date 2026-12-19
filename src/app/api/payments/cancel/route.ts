@@ -9,7 +9,7 @@ import {
   problemNotFound,
   problemUnauthorized,
 } from "@/lib/api-errors";
-import { successResponse } from "@/lib/api-response";
+import { requireJsonContentType, successResponse } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
@@ -33,6 +33,9 @@ export const POST = withMetrics("POST /api/payments/cancel", withRequestLogging(
 ) {
   const instance = new URL(request.url).pathname;
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return problemFromLegacyResponse(csrfError, instance);
 

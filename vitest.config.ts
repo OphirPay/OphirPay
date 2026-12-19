@@ -109,7 +109,6 @@ export default defineConfig({
         "src/lib/audit.ts", // E2E-only
         "src/lib/batch-validator.ts", // E2E-only
         "src/lib/client-auth.ts", // E2E-only
-        "src/lib/client-version.ts", // E2E-only
         "src/lib/csv-import.ts", // Browser-only
         "src/lib/payment-link.ts", // E2E-only
         "src/lib/prisma-logger.ts", // E2E-only
@@ -118,7 +117,6 @@ export default defineConfig({
         "src/hooks/index.ts", // Re-export index
         "src/lib/time.ts", // Browser-only
         "src/lib/trustline.ts", // E2E-only
-        "src/lib/version-script.ts", // Build script
         "src/lib/web-vitals.ts", // 3rd party integration
       ],
       //

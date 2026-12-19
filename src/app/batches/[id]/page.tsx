@@ -7,11 +7,14 @@ import { useParams } from "next/navigation";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { useApiMutation,useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { detailTitle } from "@/lib/page-titles";
 import { formatAmount, getStatusColor, shortenAddress,timeAgo } from "@/lib/utils";
 import type { BatchWithProgress } from "@/types";
 
 export default function BatchDetailPage() {
   const { id } = useParams<{ id: string }>();
+  usePageTitle(detailTitle("Batch", id));
 
   const {
     data: batch,

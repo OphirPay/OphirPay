@@ -12,6 +12,7 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { Input } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import {
   type AddressEntry,
   AddressBookStorageError,
@@ -22,6 +23,7 @@ import {
   searchAddressBook,
 } from "@/lib/address-book";
 import { exportToCsv } from "@/lib/csv";
+import { PAGE_TITLES } from "@/lib/page-titles";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { shortenAddress, timeAgo } from "@/lib/utils";
 
@@ -50,6 +52,7 @@ function validateForm(form: ContactForm): string | null {
 }
 
 export default function AddressBookPage() {
+  usePageTitle(PAGE_TITLES.ADDRESS_BOOK);
   const toast = useToast();
   const [contacts, setContacts] = useState<AddressEntry[]>(() => getAddressBook());
   const [search, setSearch] = useState("");

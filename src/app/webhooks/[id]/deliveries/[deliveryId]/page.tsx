@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useToast } from "@/components/ui/Toast";
 import { type ApiError,useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { detailTitle } from "@/lib/page-titles";
 
 interface DeliveryData {
   id: string;
@@ -35,6 +37,7 @@ export default function WebhookDeliveryPage() {
   const toast = useToast();
   const id = params?.id as string;
   const deliveryId = params?.deliveryId as string;
+  usePageTitle(detailTitle("Delivery", deliveryId));
   const { data: delivery, isLoading } = useApiQuery<DeliveryData>(
     ["webhook-delivery", id, deliveryId],
     `/api/webhooks/${id}/deliveries/${deliveryId}`,

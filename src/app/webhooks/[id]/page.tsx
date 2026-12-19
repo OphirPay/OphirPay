@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/Button";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useToast } from "@/components/ui/Toast";
 import { type ApiError,useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { detailTitle } from "@/lib/page-titles";
 
 interface WebhookData {
   id: string;
@@ -59,6 +61,7 @@ export default function WebhookDetailPage() {
   const router = useRouter();
   const toast = useToast();
   const id = params?.id as string;
+  usePageTitle(detailTitle("Webhook", id));
 
   const [event, setEvent] = useState<WebhookEventType>(WEBHOOK_EVENTS.PAYMENT_COMPLETED);
   const [previewTimestamp, setPreviewTimestamp] = useState<string | null>(null);

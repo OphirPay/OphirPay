@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { isPaymentRequestOverdue } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { buildSep7PayUri } from "@/lib/stellar-uri";
-import { formatAmount, formatDueDate } from "@/lib/utils";
+import { formatAmount, formatDueDate, shortenAddress } from "@/lib/utils";
 
 import { PayHandoff } from "./PayHandoff";
 import { RequestPaymentConfirmation } from "./RequestPaymentConfirmation";
@@ -21,6 +22,13 @@ interface PayPageProps {
     issuer?: string;
     requestId?: string;
   }>;
+}
+
+// Server-rendered so link previews show who is being paid.
+export async function generateMetadata({ params }: PayPageProps): Promise<Metadata> {
+  const { address } = await params;
+  if (!isValidStellarAddress(address)) return { title: "Invalid Payment Link" };
+  return { title: `Pay ${shortenAddress(address)}` };
 }
 
 /**

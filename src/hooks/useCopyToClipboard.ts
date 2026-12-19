@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
-import { useCallback,useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface CopyState {
   copied: boolean;
@@ -34,13 +34,27 @@ export function useCopyToClipboard(resetDelay = 2000): {
   state: CopyState;
 } {
   const [state, setState] = useState<CopyState>({ copied: false, error: null });
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPendingTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearPendingTimer, [clearPendingTimer]);
 
   const copy = useCallback(
     async (text: string): Promise<boolean> => {
+      clearPendingTimer();
       try {
         await navigator.clipboard.writeText(text);
         setState({ copied: true, error: null });
-        setTimeout(() => setState({ copied: false, error: null }), resetDelay);
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          setState({ copied: false, error: null });
+        }, resetDelay);
         return true;
       } catch (err) {
         setState({
@@ -50,7 +64,7 @@ export function useCopyToClipboard(resetDelay = 2000): {
         return false;
       }
     },
-    [resetDelay]
+    [clearPendingTimer, resetDelay]
   );
 
   return { copy, state };

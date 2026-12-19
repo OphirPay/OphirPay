@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   handleApiError,
+  requireJsonContentType,
   successResponse,
   unauthorizedError,
   validationError,
@@ -58,6 +59,9 @@ export const GET = withMetrics("GET /api/recurring", withRequestLogging(async fu
 
 export const POST = withMetrics("POST /api/recurring", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 
@@ -113,6 +117,9 @@ export const POST = withMetrics("POST /api/recurring", withRequestLogging(async 
 
 export const PATCH = withMetrics("PATCH /api/recurring", withRequestLogging(async function PATCH(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

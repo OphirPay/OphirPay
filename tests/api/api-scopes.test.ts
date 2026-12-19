@@ -53,7 +53,7 @@ function makeKey(scopes: string[]) {
 function apiKeyRequest(path = "/api/batches", key = VALID_KEY) {
   return new Request(`http://localhost${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${key}` },
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
   });
 }
 

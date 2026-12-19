@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { badRequestError, handleApiError, successResponse, unauthorizedError } from "@/lib/api-response";
+import { badRequestError, handleApiError, requireJsonContentType, successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { setMultisigConfig } from "@/lib/contract-advanced";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
@@ -48,6 +48,9 @@ export const GET = withMetrics("GET /api/multisig", withRequestLogging(async fun
  */
 export const POST = withMetrics("POST /api/multisig", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

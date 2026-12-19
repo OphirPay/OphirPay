@@ -4,6 +4,7 @@ import {
   conflictError,
   handleApiError,
   notFoundError,
+  requireJsonContentType,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -26,6 +27,9 @@ export const PATCH = withMetrics("PATCH /api/refunds/[id]", withRequestLogging(a
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

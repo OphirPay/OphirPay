@@ -86,7 +86,7 @@ describe("API Routes: Recurring & Refunds", () => {
     it("POST returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
       const res = await postRecurring(
-        new Request("http://localhost/api/recurring", { method: "POST" })
+        new Request("http://localhost/api/recurring", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(401);
     });
@@ -96,6 +96,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRecurring(
         new Request("http://localhost/api/recurring", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "", frequency: "INVALID" }),
         })
       );
@@ -289,7 +290,7 @@ describe("API Routes: Recurring & Refunds", () => {
         })
       );
       const res = await postRefunds(
-        new Request("http://localhost/api/refunds", { method: "POST" })
+        new Request("http://localhost/api/refunds", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -299,6 +300,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRefunds(
         new Request("http://localhost/api/refunds", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             paymentId: 1,
             amount: 50,
@@ -316,6 +318,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRefunds(
         new Request("http://localhost/api/refunds", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ amount: -10 }),
         })
       );
@@ -338,6 +341,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRefunds(
         new Request("http://localhost/api/refunds", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             paymentId: 101,
             amount: 25,
@@ -364,6 +368,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "APPROVED" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }
@@ -376,6 +381,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "APPROVED" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }
@@ -388,6 +394,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "INVALID_STATUS" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }
@@ -402,6 +409,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_none", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "APPROVED" }),
         }),
         { params: Promise.resolve({ id: "ref_none" }) }
@@ -418,6 +426,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "PROCESSED" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }

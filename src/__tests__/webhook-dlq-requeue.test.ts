@@ -182,7 +182,7 @@ describe("POST /api/webhooks/[id]/deliveries/requeue", () => {
 
     const req = new Request(
       "http://localhost/api/webhooks/wh_1/deliveries/requeue",
-      { method: "POST", body: JSON.stringify({}) }
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }
     );
     const res = await POST(req, { params: Promise.resolve({ id: "wh_1" }) });
     expect(res.status).toBe(401);
@@ -194,7 +194,7 @@ describe("POST /api/webhooks/[id]/deliveries/requeue", () => {
 
     const req = new Request(
       "http://localhost/api/webhooks/wh_1/deliveries/requeue",
-      { method: "POST", body: JSON.stringify({}) }
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }
     );
     const res = await POST(req, { params: Promise.resolve({ id: "wh_1" }) });
     expect(res.status).toBe(400);
@@ -209,7 +209,7 @@ describe("POST /api/webhooks/[id]/deliveries/requeue", () => {
 
     const req = new Request(
       "http://localhost/api/webhooks/wh_1/deliveries/requeue",
-      { method: "POST", body: JSON.stringify({}) }
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }
     );
     const res = await POST(req, { params: Promise.resolve({ id: "wh_1" }) });
     expect(res.status).toBe(403);
@@ -230,6 +230,7 @@ describe("POST /api/webhooks/[id]/deliveries/requeue", () => {
       "http://localhost/api/webhooks/wh_1/deliveries/requeue",
       {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ statusCodes: [500], onlyTimeouts: true }),
       }
     );

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
-import { useCallback,useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface CopyState {
   copied: boolean;
@@ -34,13 +34,27 @@ export function useCopyToClipboard(resetDelay = 2000): {
   state: CopyState;
 } {
   const [state, setState] = useState<CopyState>({ copied: false, error: null });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Nothing may fire after unmount.
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
 
   const copy = useCallback(
     async (text: string): Promise<boolean> => {
       try {
         await navigator.clipboard.writeText(text);
         setState({ copied: true, error: null });
-        setTimeout(() => setState({ copied: false, error: null }), resetDelay);
+        // A second copy restarts the full delay.
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          timer.current = null;
+          setState({ copied: false, error: null });
+        }, resetDelay);
         return true;
       } catch (err) {
         setState({

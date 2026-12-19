@@ -24,10 +24,14 @@ import {
   isAllowedWebhookProtocol,
 } from "@/lib/validation/webhook";
 import { isSafeWebhookUrl } from "@/lib/webhook-url-guard";
+import { requireFeature } from "@/lib/feature-gate";
 
 // ── GET /api/webhooks ─────────────────────────────────────────
 
 export const GET = withMetrics("GET /api/webhooks", withRequestLogging(async function GET(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError("Authentication required.");
@@ -46,6 +50,9 @@ export const GET = withMetrics("GET /api/webhooks", withRequestLogging(async fun
 // ── POST /api/webhooks ────────────────────────────────────────
 
 export const POST = withMetrics("POST /api/webhooks", withRequestLogging(async function POST(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -111,6 +118,9 @@ export const POST = withMetrics("POST /api/webhooks", withRequestLogging(async f
 // ── PATCH /api/webhooks?id=... (rotate secret) ────────────────
 
 export async function PATCH(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -147,6 +157,9 @@ export async function PATCH(request: Request) {
 // ── DELETE /api/webhooks?id=... ────────────────────────────────
 
 export const DELETE = withMetrics("DELETE /api/webhooks", withRequestLogging(async function DELETE(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;

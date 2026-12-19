@@ -21,11 +21,12 @@ import {
   XIcon,
 } from "@/components/ui/Icon";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { isFeatureEnabled } from "@/lib/feature-flags";
 import { MEDIA } from "@/lib/responsive";
 import { ROUTES } from "@/lib/route-paths";
 import { cn } from "@/lib/utils";
 
-const navItems = [
+const allNavItems = [
   { href: "/", label: "Treasury", Icon: DashboardIcon },
   { href: "/send", label: "Send", Icon: SendIcon },
   { href: ROUTES.RECEIVE, label: "Receive", Icon: ReceiveIcon },
@@ -53,6 +54,13 @@ const navItems = [
   { href: "/timelock", label: "Timelock", Icon: TimelockIcon },
   { href: "/policy-versions", label: "Policy Versions", Icon: PolicyVersionsIcon },
 ];
+
+// nav entries whose feature is switched off for this deployment
+const navItems = allNavItems.filter((item) => {
+  if (item.href === "/webhooks") return isFeatureEnabled("WEBHOOKS");
+  if (item.href === "/recurring") return isFeatureEnabled("RECURRING_PAYMENTS");
+  return true;
+});
 
 function ApiKeysIcon({ className }: { className?: string }) {
   return <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 5.25a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 19.5a7.5 7.5 0 0115 0M15 8.25l3 3m0 0l2.25-2.25M18 11.25l-2.25 2.25" /></svg>;

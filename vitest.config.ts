@@ -115,7 +115,6 @@ export default defineConfig({
         "src/lib/soft-delete.ts", // E2E-only
         "src/components/ui/index.ts", // Re-export index
         "src/hooks/index.ts", // Re-export index
-        "src/lib/time.ts", // Browser-only
         "src/lib/trustline.ts", // E2E-only
         "src/lib/web-vitals.ts", // 3rd party integration
       ],

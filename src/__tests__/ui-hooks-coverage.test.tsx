@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 
-import { act,render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { renderHook } from '@testing-library/react';
-import { beforeEach,describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Amount } from '@/components/ui/Amount';
 import { Badge } from '@/components/ui/Badge';
@@ -227,5 +227,61 @@ describe('useCopyToClipboard', () => {
     expect(result.current.state.copied).toBe(true);
     act(() => { vi.advanceTimersByTime(1000); });
     expect(result.current.state.copied).toBe(false);
+  });
+  it('restarts the delay on a second copy', async () => {
+    const { result } = renderHook(() => useCopyToClipboard(2000));
+    await act(async () => {
+      await result.current.copy('first');
+    });
+    act(() => { vi.advanceTimersByTime(1500); });
+    await act(async () => {
+      await result.current.copy('second');
+    });
+    // The first copy's timer would have fired here.
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(result.current.state.copied).toBe(true);
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(result.current.state.copied).toBe(false);
+  });
+  it('clears its timer on unmount', async () => {
+    const { result, unmount } = renderHook(() => useCopyToClipboard(2000));
+    await act(async () => {
+      await result.current.copy('test');
+    });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('CopyButton timer', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('keeps "Copied" for the full delay after a second quick copy', async () => {
+    render(<CopyButton value="GABC" label="Address" />);
+    const button = screen.getByRole('button');
+    await act(async () => { fireEvent.click(button); });
+    expect(screen.getByText('Copied')).toBeDefined();
+    act(() => { vi.advanceTimersByTime(1500); });
+    await act(async () => { fireEvent.click(button); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByText('Copied')).toBeDefined();
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.queryByText('Copied')).toBeNull();
+    expect(screen.getByText('Address')).toBeDefined();
+  });
+  it('leaves no timer behind when it unmounts', async () => {
+    const { unmount } = render(<CopyButton value="GABC" />);
+    await act(async () => { fireEvent.click(screen.getByRole('button')); });
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

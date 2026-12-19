@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
-import { useCallback,useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface CopyState {
   copied: boolean;
@@ -13,6 +13,7 @@ interface CopyState {
  * Copy text to clipboard with feedback state.
  * Returns a function to trigger copy and the current state
  * ({ copied, error }) that automatically clears after `resetDelay` ms.
+ * A new copy restarts the delay, and no timer fires after unmount.
  *
  * @example
  * Add a copy button for a Stellar transaction hash with a visual cue:
@@ -34,15 +35,30 @@ export function useCopyToClipboard(resetDelay = 2000): {
   state: CopyState;
 } {
   const [state, setState] = useState<CopyState>({ copied: false, error: null });
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearTimer, [clearTimer]);
 
   const copy = useCallback(
     async (text: string): Promise<boolean> => {
       try {
         await navigator.clipboard.writeText(text);
+        clearTimer();
         setState({ copied: true, error: null });
-        setTimeout(() => setState({ copied: false, error: null }), resetDelay);
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          setState({ copied: false, error: null });
+        }, resetDelay);
         return true;
       } catch (err) {
+        clearTimer();
         setState({
           copied: false,
           error: err instanceof Error ? err.message : "Failed to copy",
@@ -50,7 +66,7 @@ export function useCopyToClipboard(resetDelay = 2000): {
         return false;
       }
     },
-    [resetDelay]
+    [clearTimer, resetDelay]
   );
 
   return { copy, state };

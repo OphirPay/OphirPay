@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
+import { requireFeature } from "@/lib/feature-gate";
 
 /**
  * GET /api/recurring/[id] — single recurring payment lookup
@@ -18,6 +19,9 @@ export const GET = withMetrics("GET /api/recurring/[id]", withRequestLogging(asy
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) {
@@ -57,6 +61,9 @@ export const PATCH = withMetrics("PATCH /api/recurring/[id]", withRequestLogging
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect,it } from "vitest";
 
-import { formatRelativeTime, relativeTimeProps } from "@/lib/date-utils";
+import { formatRelativeTime, relativeTimeProps } from "@/lib/date-format";
 
 const NOW = new Date("2026-06-15T12:00:00.000Z");
 const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);

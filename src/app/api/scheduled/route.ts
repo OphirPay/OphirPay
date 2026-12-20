@@ -20,6 +20,7 @@ import {
   createScheduledPaymentSchema,
   paginationSchema,
 } from "@/lib/validation-schemas";
+import { requireFeature } from "@/lib/feature-gate";
 
 const UNAUTHORIZED_MESSAGE =
   "Authentication required. Connect your wallet or provide an API key.";
@@ -28,6 +29,9 @@ const UNAUTHORIZED_MESSAGE =
 export const GET = withMetrics(
   "GET /api/scheduled",
   withRequestLogging(async function GET(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError(UNAUTHORIZED_MESSAGE);
@@ -66,6 +70,9 @@ export const GET = withMetrics(
 export const POST = withMetrics(
   "POST /api/scheduled",
   withRequestLogging(async function POST(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const contentTypeError = requireJsonContentType(request);
     if (contentTypeError) return contentTypeError;
@@ -116,6 +123,9 @@ export const POST = withMetrics(
 export const DELETE = withMetrics(
   "DELETE /api/scheduled",
   withRequestLogging(async function DELETE(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;

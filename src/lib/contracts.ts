@@ -73,7 +73,7 @@ export enum ContractErrorType {
   NETWORK = "NETWORK",
   /** Contract execution errors (HostError, SCError, panic, bad args) */
   CONTRACT = "CONTRACT",
-  /** User declined the Freighter signature prompt */
+  /** User declined the wallet signature prompt */
   USER_REJECTION = "USER_REJECTION",
 }
 
@@ -106,7 +106,7 @@ export function classifyContractError(err: unknown): ContractError {
     msg.includes("denied")
   ) {
     return new ContractError(
-      "User rejected the transaction in Freighter wallet.",
+      "You rejected the transaction in your wallet.",
       ContractErrorType.USER_REJECTION
     );
   }

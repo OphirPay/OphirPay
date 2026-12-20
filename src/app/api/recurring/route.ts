@@ -16,6 +16,7 @@ import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import { createRecurrenceSchema, paginationSchema } from "@/lib/validation-schemas";
+import { requireFeature } from "@/lib/feature-gate";
 
 const updateRecurrenceSchema = z.object({
   id: z.string().min(1),
@@ -23,6 +24,9 @@ const updateRecurrenceSchema = z.object({
 });
 
 export const GET = withMetrics("GET /api/recurring", withRequestLogging(async function GET(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) {
@@ -58,6 +62,9 @@ export const GET = withMetrics("GET /api/recurring", withRequestLogging(async fu
 }));
 
 export const POST = withMetrics("POST /api/recurring", withRequestLogging(async function POST(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const contentTypeError = requireJsonContentType(request);
     if (contentTypeError) return contentTypeError;
@@ -116,6 +123,9 @@ export const POST = withMetrics("POST /api/recurring", withRequestLogging(async 
 }));
 
 export const PATCH = withMetrics("PATCH /api/recurring", withRequestLogging(async function PATCH(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const contentTypeError = requireJsonContentType(request);
     if (contentTypeError) return contentTypeError;

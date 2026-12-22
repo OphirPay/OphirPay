@@ -4,6 +4,7 @@ import crypto from "crypto";
 import {
   badRequestError,
   handleApiError,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -143,7 +144,7 @@ export async function PATCH(request: Request) {
       where: { id, userId: auth.userId }, // scoped — only the owner's webhook
       data: { secret: newSecret },
     });
-    if (result.count === 0) return badRequestError("Webhook not found");
+    if (result.count === 0) return notFoundError("Webhook");
 
     logger.info("Webhook secret rotated", { id });
 
@@ -178,7 +179,7 @@ export const DELETE = withMetrics("DELETE /api/webhooks", withRequestLogging(asy
     const result = await prisma.webhook.deleteMany({
       where: { id, userId: auth.userId },
     });
-    if (result.count === 0) return badRequestError("Webhook not found");
+    if (result.count === 0) return notFoundError("Webhook");
 
     return successResponse({ deleted: true });
   } catch (err) {

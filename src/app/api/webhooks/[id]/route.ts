@@ -3,6 +3,7 @@
 import {
   badRequestError,
   handleApiError,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -30,7 +31,7 @@ export const GET = withMetrics(
       const webhook = await prisma.webhook.findFirst({
         where: { id, userId: auth.userId },
       });
-      if (!webhook) return badRequestError("Webhook not found");
+      if (!webhook) return notFoundError("Webhook");
 
       const { secret, ...safe } = webhook;
       return successResponse({ ...safe, hasSecret: !!secret });

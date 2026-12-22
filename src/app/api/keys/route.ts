@@ -16,6 +16,7 @@ import {
 import {
   badRequestError,
   handleApiError,
+  notFoundError,
   requireJsonContentType,
   sensitiveSuccessResponse,
   unauthorizedError,
@@ -246,7 +247,7 @@ async function __ophir_PATCH(request: Request) {
       where: { id: body.id, userId: auth.userId, revokedAt: null },
       data: { scopes: parsed.scopes },
     });
-    if (result.count === 0) return badRequestError("Key not found");
+    if (result.count === 0) return notFoundError("API key");
 
     return sensitiveSuccessResponse({ id: body.id, scopes: parsed.scopes });
   } catch (err) {
@@ -274,7 +275,7 @@ export const DELETE = withMetrics("DELETE /api/keys", withRequestLogging(async f
       where: { id, userId: auth.userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
-    if (result.count === 0) return badRequestError("Key not found");
+    if (result.count === 0) return notFoundError("API key");
 
     return sensitiveSuccessResponse({ deleted: true });
   } catch (err) {

@@ -12,6 +12,7 @@ import {
 import {
   badRequestError,
   handleApiError,
+  notFoundError,
   sensitiveSuccessResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -76,8 +77,9 @@ export const POST = withMetrics(
           expiresAt: true,
         },
       });
-      if (!previous || (previous.expiresAt && previous.expiresAt <= now)) {
-        return null;
+      if (!previous) return { error: "not_found" as const };
+      if (previous.expiresAt && previous.expiresAt <= now) {
+        return { error: "invalid" as const };
       }
 
       const graceUntil =
@@ -93,7 +95,7 @@ export const POST = withMetrics(
         },
         data: { rotatedAt: now, expiresAt: graceUntil },
       });
-      if (claimed.count !== 1) return null;
+      if (claimed.count !== 1) return { error: "invalid" as const };
 
       const replacement = await tx.apiKey.create({
         data: {
@@ -137,8 +139,10 @@ export const POST = withMetrics(
       };
     });
 
-    if (!rotated) {
-      return badRequestError("API key not found, expired, or already rotated");
+    if ("error" in rotated) {
+      return rotated.error === "not_found"
+        ? notFoundError("API key")
+        : badRequestError("API key is expired or already rotated");
     }
 
     logger.info("API key rotated", {

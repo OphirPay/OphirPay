@@ -130,7 +130,7 @@ describe("POST /api/keys/[id]/rotate", () => {
       { params: Promise.resolve({ id: "old_key" }) },
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
     expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.auditCreate).not.toHaveBeenCalled();
   });

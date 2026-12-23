@@ -364,16 +364,16 @@ describe("API Routes: Auth, CSRF & Keys", () => {
       expect(res.status).toBe(400);
     });
 
-    it("DELETE returns 400 when key is not found or not owned by user", async () => {
+    it("DELETE returns 404 when key is not found or not owned by user", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce({ userId: "u123" });
       vi.mocked(prisma.apiKey.updateMany).mockResolvedValueOnce({ count: 0 });
 
       const res = await deleteKeys(
         new Request("http://localhost/api/keys?id=nonexistent", { method: "DELETE" })
       );
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
       const data = await res.json();
-      expect(data.error.message).toContain("Key not found");
+      expect(data.error.message).toContain("API key not found");
     });
 
     it("DELETE successfully deletes key", async () => {

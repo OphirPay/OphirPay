@@ -4,8 +4,8 @@ Complete reference for every public function of the two OphirPay Soroban
 contracts — `OphirPayContract` (the payment orchestration contract) and
 `PaymentEventEmitter` (the on-chain event emitter).
 
-- **OphirPay contract:** `contracts/ophirpay/src/lib.rs` — 94 public functions
-- **Emitter contract:** `contracts/emitter/src/lib.rs` — 16 public functions
+- **OphirPay contract:** `contracts/ophirpay/src/contract.rs` — 124 public functions
+- **Emitter contract:** `contracts/emitter/src/lib.rs` — 17 public functions
 - **SDK:** `soroban-sdk = 27.0.5`
 - **Error types:** `PaymentError` (OphirPay) and `EmitterError` (Emitter)
 
@@ -35,8 +35,9 @@ is limited to read-only analytics.
 ### Error handling
 
 Functions return `Result<_, PaymentError>` / `Result<_, EmitterError>`.
-Contract errors are 32-bit unsigned integers (see the full code tables
-below). Read-only getters that cannot fail return plain values.
+Contract errors are 32-bit unsigned integers. The full `PaymentError` catalog
+is in [`docs/ERRORS.md`](./ERRORS.md); the `EmitterError` table is below.
+Read-only getters that cannot fail return plain values.
 
 ### Arguments
 
@@ -50,109 +51,13 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 
 ## PaymentError codes
 
-`PaymentError` is defined in `contracts/ophirpay/src/lib.rs` (line 423).
-
-| Code | Variant                     | Description                                        |
-| ---- | --------------------------- | -------------------------------------------------- |
-| 1    | `NotInitialized`            | Contract storage has no owner — call `init` first. |
-| 2    | `AlreadyInitialized`        | `init` called a second time.                       |
-| 3    | `PaymentNotFound`           | Payment `id` does not exist.                       |
-| 4    | `Unauthorized`              | Caller failed an owner/auth guard.                 |
-| 5    | `InvalidAmount`             | Amount is zero or negative.                        |
-| 6    | `EscrowNotDue`              | Escrow deadline has not been reached.              |
-| 7    | `EscrowAlreadyReleased`     | Escrow already released/claimed.                   |
-| 8    | `EscrowNotFound`            | Escrow `id` does not exist.                        |
-| 9    | `StreamNotStarted`          | Stream start time is in the future.                |
-| 10   | `StreamAlreadyCancelled`    | Stream already cancelled.                          |
-| 11   | `StreamNotFound`            | Stream `id` does not exist.                        |
-| 12   | `StreamFullyClaimed`        | No claimable amount remains.                       |
-| 13   | `BatchTooLarge`             | Batch exceeds the max recipient count.             |
-| 14   | `BatchEmpty`                | Batch has no recipients.                           |
-| 15   | `TokenTransferFailed`       | Underlying token transfer failed.                  |
-| 16   | `InsufficientBalance`       | Locked balance insufficient.                       |
-| 17   | `PaymentAlreadyCancelled`   | Payment already cancelled.                         |
-| 18   | `ContractPaused`            | Contract is paused (emergency pause).              |
-| 19   | `NoTokensToWithdraw`        | No locked balance to withdraw.                     |
-| 20   | `UpgradeNotProposed`        | No upgrade proposal pending.                       |
-| 21   | `UpgradeTimelockActive`     | Upgrade timelock still active.                     |
-| 22   | `MultisigNotConfigured`     | Multisig not configured.                           |
-| 23   | `NotASigner`                | Caller is not a multisig signer.                   |
-| 24   | `AlreadyApproved`           | Signer already approved this request.              |
-| 25   | `ThresholdNotMet`           | Approval threshold not met.                        |
-| 26   | `AlreadyExecuted`           | Action already executed.                           |
-| 27   | `NotARoleHolder`            | Caller lacks the required role.                    |
-| 28   | `AuditLogEmpty`             | Audit log has no entries.                          |
-| 29   | `AuditEntryNotFound`        | Audit entry `id` does not exist.                   |
-| 30   | `RecurringNotFound`         | Recurring schedule `id` does not exist.            |
-| 31   | `RecurringNotDue`           | Recurring payment not yet due.                     |
-| 32   | `RecurringAlreadyCancelled` | Recurring schedule already cancelled.              |
-| 33   | `RecurringExpired`          | Recurring schedule exhausted its runs.             |
-| 34   | `FeeConfigNotFound`         | No fee config stored.                              |
-| 35   | `FeeTooHigh`                | Fee basis points exceed 1000 (10%).                |
-| 36   | `TimelockNotFound`          | Timelocked action `id` does not exist.             |
-| 37   | `TimelockNotDue`            | Timelock delay not elapsed.                        |
-| 38   | `TimelockAlreadyExecuted`   | Timelocked action already executed.                |
-| 39   | `GovernanceNotConfigured`   | Governance not configured.                         |
-| 40   | `ProposalNotFound`          | Proposal `id` does not exist.                      |
-| 41   | `VotingPeriodEnded`         | Proposal voting period has ended.                  |
-| 42   | `ProposalAlreadyExecuted`   | Proposal already executed.                         |
-| 43   | `QuorumNotMet`              | Proposal did not reach quorum.                     |
-| 44   | `ProposalDefeated`          | Proposal was voted down.                           |
-| 45   | `DepositTooLow`             | Proposal deposit below minimum.                    |
-| 46   | `SpendingLimitExpired`      | Spending limit has expired.                        |
-| 47   | `RefundNotFound`            | Refund `id` does not exist.                        |
-| 48   | `RefundAlreadyProcessed`    | Refund already processed.                          |
-| 49   | `PaymentAlreadyRefunded`    | Payment already refunded.                          |
-| 50   | `RefundWindowExpired`       | Refund window has expired.                         |
-| 51   | `AlreadyVoted`              | Voter already voted on proposal.                   |
-| 52   | `ReentrantCall`             | Reentrancy guard triggered.                        |
-| 53   | `SpendCapExceeded`          | Spend exceeds configured cap.                      |
-| 54   | `DisputeAlreadyFiled`       | Dispute already filed.                             |
-| 55   | `DisputeNotFound`           | Dispute `id` does not exist.                       |
-| 56   | `DisputeWindowExpired`      | Dispute window has expired.                        |
-| 57   | `RefundRejected`            | Refund was rejected.                               |
-| 58   | `InsufficientLiquidity`     | Not enough liquidity for operation.                |
-| 59   | `AssetDepegged`             | Asset is depegged.                                 |
-| 60   | `ProposalNotPassed`         | Proposal did not pass.                             |
-| 61   | `InvalidSignature`          | Signature invalid.                                 |
-| 62   | `HookNotFound`              | Notification hook `id` does not exist.             |
-| 63   | `HookAlreadyExists`         | Duplicate hook for subscriber+event.               |
-| 64   | `RateLimitExceeded`         | Rate limit exceeded.                               |
-| 65   | `AssetNotSupported`         | Asset not supported.                               |
-| 66   | `InvalidMetadataLength`     | Metadata string too long.                          |
-| 67   | `MaxRecipientsExceeded`     | Too many recipients.                               |
-| 68   | `DuplicateRecipient`        | Duplicate recipient in batch.                      |
-| 69   | `StreamEndBeforeStart`      | Stream end time before start.                      |
-| 70   | `EscrowDeadlineInPast`      | Escrow deadline in the past.                       |
-| 71   | `PendingOwnershipTransfer`  | Ownership transfer pending.                        |
-| 72   | `OwnershipTransferExpired`  | Ownership transfer expired.                        |
-| 73   | `InvalidAddressFormat`      | Malformed address.                                 |
-| 74   | `BatchItemFailed`           | One batch item failed.                             |
-| 75   | `RecurringScheduleInvalid`  | Invalid recurring schedule.                        |
-| 76   | `FeeCollectorNotSet`        | No fee collector configured.                       |
-| 77   | `EmitterNotLinked`          | No emitter contract linked.                        |
-| 78   | `ProposalDepositLocked`     | Proposal deposit locked.                           |
-| 79   | `MultisigSignerLimit`       | Signer limit reached.                              |
-| 80   | `InvalidTokenContract`      | Invalid token contract address.                    |
-| 81   | `StorageLimitExceeded`      | Storage limit exceeded.                            |
-| 82   | `ContractMigrationRequired` | Contract requires migration.                       |
-| 83   | `InvalidEventType`          | Unknown event type.                                |
-| 84   | `WebhookUrlTooLong`         | Webhook URL too long.                              |
-| 85   | `MaxHooksExceeded`          | Hook limit reached.                                |
-| 86   | `HookNotActive`             | Hook is not active.                                |
-| 87   | `CrossContractCallFailed`   | Cross-contract call failed.                        |
-| 88   | `InvalidScValEncoding`      | Invalid SCVal encoding.                            |
-| 89   | `UnsupportedOperation`      | Operation not supported.                           |
-| 90   | `ContractNotLinked`         | Contract not linked.                               |
-| 91   | `MaxSignersExceeded`        | Max signers exceeded.                              |
-| 92   | `ZeroAddressNotAllowed`     | Zero address not allowed.                          |
-| 93   | `InvalidNetwork`            | Invalid network.                                   |
-| 94   | `StakingNotConfigured`      | Staking not configured.                            |
-| 95   | `StakingAlreadyActive`      | Staking already active.                            |
-| 96   | `RewardsPoolEmpty`          | Rewards pool is empty.                             |
-| 97   | `UnstakingPeriodActive`     | Unstaking period active.                           |
-| 321  | `UpgradeAlreadyPending`     | An upgrade is already pending; cancel it first.    |
-| 98+  | _(reserved)_                | Reserved for future expansion.                     |
+`PaymentError` is defined in `contracts/ophirpay/src/errors.rs` (321 variants,
+codes 1–321). The full catalog — every variant, its cause and the recommended
+action — lives in [`docs/ERRORS.md`](./ERRORS.md). That file also contains the
+generated complete error index, which CI checks for 100% parity with
+`errors.rs` (`npm run generate-errors` regenerates the TypeScript and Markdown
+catalogs). Numeric codes are wire format: new variants are appended and
+existing discriminants are never renumbered.
 
 ## EmitterError codes
 
@@ -590,11 +495,68 @@ An empty vector means no scope is paused.
 
 - **Access:** public read.
 
+### `set_subsystem_pause(caller: Address, subsystem: u32, paused: bool) -> Result<(), PaymentError>`
+
+Pauses or resumes one or more subsystems using a capability bitmask. The bits
+set in `subsystem` are OR-ed into the stored `PAUSE_FLAGS` when `paused` is
+`true`, and cleared when `paused` is `false`. Multiple subsystems can be paused
+or resumed in one call by OR-ing their flags. A write is rejected while the
+global pause is active, and the matching `require_not_paused` scope guard
+returns `ContractPaused` (18). The call records an audit entry
+(`subsystem_paused` / `subsystem_resumed`).
+
+- **Access:** owner-only (`caller.require_auth()` + `require_owner`).
+- **Returns:** `Ok(())` after the flags are updated.
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+
+### `is_subsystem_paused(subsystem: u32) -> bool`
+
+Returns whether a subsystem is paused. The result is `true` when the contract
+is globally paused or when any bit set in `subsystem` is set in the stored
+`PAUSE_FLAGS` bitmask.
+
+- **Access:** public read.
+- **Returns:** `bool`.
+- **Errors:** none.
+
+### `get_pause_flags() -> u32`
+
+Returns the current subsystem pause bitmask (`PAUSE_FLAGS`), or `0` when no
+subsystem is paused. The bit assignments are:
+
+| Subsystem  | Flag constant      | Bit | Value |
+| ---------- | ------------------ | --- | ----- |
+| Payments   | `PAUSE_PAYMENTS`   | 0   | 1     |
+| Escrows    | `PAUSE_ESCROWS`    | 1   | 2     |
+| Streams    | `PAUSE_STREAMS`    | 2   | 4     |
+| Governance | `PAUSE_GOVERNANCE` | 3   | 8     |
+| Recurring  | `PAUSE_RECURRING`  | 4   | 16    |
+| Refunds    | `PAUSE_REFUNDS`    | 5   | 32    |
+| Hooks      | `PAUSE_HOOKS`      | 6   | 64    |
+| Batches    | `PAUSE_BATCHES`    | 7   | 128   |
+
+`PAUSE_ALL` (255) sets every bit and is written by `emergency_pause_all`;
+`emergency_unpause_all` resets the mask to `0`.
+
+- **Access:** public read.
+- **Returns:** `u32` bitmask.
+- **Errors:** none.
+
 ### `get_locked_balance() -> i128`
 
 Returns the total locked balance.
 
 - **Access:** public read.
+
+### `get_token_locked_balance(asset: Address) -> i128`
+
+Returns the locked balance for a single token asset (escrows, streams, and
+proposal deposits denominated in `asset`). Returns `0` when the asset has no
+locked funds or has never been used.
+
+- **Access:** public read.
+- **Returns:** `i128` amount in the token's smallest unit.
+- **Errors:** none.
 
 ### `is_reentrancy_locked() -> bool`
 
@@ -608,6 +570,42 @@ Withdraws locked funds in an emergency.
 
 - **Access:** owner-only (`caller.require_auth()` + `require_owner`).
 - **Errors:** `NotInitialized` (1), `Unauthorized` (4), `NoTokensToWithdraw` (19), `TokenTransferFailed` (15).
+
+---
+
+## Storage bump maintenance
+
+### `bump_storage(payment_range: (u64, u64), escrow_range: (u64, u64), stream_range: (u64, u64), batch_range: (u64, u64), audit_range: (u64, u64), timelock_range: (u64, u64), proposal_range: (u64, u64), approval_range: (u64, u64), hook_range: (u64, u64)) -> u32`
+
+Maintenance entry point that extends the TTL of hot persistent storage entries
+so they do not expire under Soroban's rent model. Intended to be called from an
+off-chain cron job, but any caller may invoke it. Each of the nine arguments is
+an inclusive `(start_id, end_id)` range for one record type: payments,
+escrows, streams, batches, audit log entries, timelocked actions, governance
+proposals, multisig approval requests, and notification hooks. For every ID in
+a range that exists in storage, the entry's TTL is extended with
+`BUMP_MIN_TTL` and `BUMP_MAINTENANCE_TTL`; missing IDs and healthy entries are
+left untouched to minimise gas. Instance storage is always bumped as well.
+
+Pass `(0, 0)` to skip a record type entirely (a `(start, end)` range with
+`start > end` is also empty). Stored IDs start at `1`, so the single ID `0`
+matched by `(0, 0)` never corresponds to a record and bumps nothing.
+
+- **Access:** public (no auth; caller pays the gas).
+- **Returns:** total number of persistent entries bumped (`u32`); instance
+  storage is not counted.
+- **Errors:** none (returns a plain `u32`).
+
+### `get_bump_policy() -> (u32, u32, u32)`
+
+Returns the contract's compile-time TTL policy as
+`(BUMP_MIN_TTL, BUMP_MAX_TTL, BUMP_MAINTENANCE_TTL)` = `(5_000, 50_000,
+100_000)`. Off-chain tooling can call this to verify TTL settings without
+inspecting WASM constants.
+
+- **Access:** public read.
+- **Returns:** `(u32, u32, u32)` tuple.
+- **Errors:** none.
 
 ---
 
@@ -787,6 +785,18 @@ Returns the number of streams.
 
 - **Access:** public read.
 
+### `get_stream_cancel_split(stream_id: u64) -> Result<(i128, i128, i128), PaymentError>`
+
+Previews how `cancel_stream` would split a stream at the current ledger time.
+Returns `(claimed, earned_unclaimed, unvested)`: the amount already claimed, the
+vested but still unclaimed amount that would be paid to the recipient, and the
+unvested remainder that would be refunded to the creator. It does not mutate
+state.
+
+- **Access:** public read.
+- **Returns:** `(i128, i128, i128)` tuple.
+- **Errors:** `StreamNotFound` (11), `StreamInvariantViolated` (307).
+
 ---
 
 ## Recurring payments
@@ -952,6 +962,76 @@ payments than were returned (issue #742, SPEC.md INV-11). An unknown batch
 returns an empty, untruncated list.
 
 - **Access:** public read.
+
+### `execute_multi_asset_batch(creator: Address, payments: Vec<MultiAssetPayment>, tx_hash: String) -> Result<MultiAssetBatchResult, PaymentError>`
+
+Executes a batch whose legs may each use a different SAC token
+(`MultiAssetPayment` = `{ payee: Address, amount: i128, asset: Address }`).
+Every valid leg is settled atomically in one invocation: the payer's protocol
+fee for that leg is collected into the configured fee collector (subject to the
+same `payment_fee_bps` policy as `record_payment`), the principal is transferred
+from `creator` to the leg's payee through that leg's token contract, and a
+`Payment` record is written with the leg's asset. Fees are accumulated per
+token rather than into one cross-asset total, because units of different tokens
+are not comparable. The per-batch breakdown is returned in
+`MultiAssetBatchResult::fees` (`Vec<AssetFeeTotal>`, where `AssetFeeTotal` =
+`{ asset: Address, fee: i128 }`), and the lifetime total per token is readable
+via `get_asset_fee_total`. The result is
+`{ batch_id: u64, total_requests: u32, successful: u32, failed: u32, fees: Vec<AssetFeeTotal> }`.
+
+Zero or negative-amount legs are skipped and counted in `failed`, matching
+`create_batch`'s partial-failure semantics. If every leg is invalid, the call
+fails with `BatchEmpty` and no state changes. Each settled leg emits a payment
+event, and the batch is recorded as a `MultiAssetBatchRecord` with its payment
+IDs and per-asset fee totals for audit reconciliation.
+
+- **Access:** actor auth (`creator.require_auth()`); `require_not_paused` for
+the Batches scope; reentrancy-guarded.
+- **Returns:** `MultiAssetBatchResult`.
+- **Errors:** `ReentrantCall` (52), `ContractPaused` (18), `MemoTooLong` (313),
+  `BatchEmpty` (14), `BatchTooLarge` (13), `InvalidDecimalPrecision` (312),
+  `ArithmeticOverflow` (306), and token transfer failures.
+
+### `get_multi_asset_batch(batch_id: u64) -> Result<MultiAssetBatchRecord, PaymentError>`
+
+Returns the persisted header for a multi-asset batch: `{ id: u64,
+creator: Address, total_recipients: u32, timestamp: u64, tx_hash: String,
+payment_ids: Vec<u64>, fees: Vec<AssetFeeTotal> }`.
+
+- **Access:** public read.
+- **Returns:** `MultiAssetBatchRecord`.
+- **Errors:** `PaymentNotFound` (3) when the batch ID does not exist.
+
+### `get_multi_asset_batch_count() -> u64`
+
+Returns the number of multi-asset batches executed so far. Returns `0` when no
+multi-asset batch has been executed.
+
+- **Access:** public read.
+- **Returns:** `u64`.
+- **Errors:** none.
+
+### `get_asset_fee_total(asset: Address) -> i128`
+
+Returns the lifetime total of protocol fees collected for one token contract
+across all multi-asset batches. Returns `0` when no fee has been collected for
+the asset.
+
+- **Access:** public read.
+- **Returns:** `i128` amount in the token's smallest unit.
+- **Errors:** none.
+
+### `validate_memo_text(memo: &String) -> Result<(), PaymentError>`
+
+Public validation helper (a free function in `contracts/ophirpay/src/contract.rs`,
+not a contract entry point) used by entry points that accept a memo, metadata,
+or transaction hash. Rejects text longer than `MAX_MEMO_BYTES` (64 bytes) and
+text containing ASCII control characters (`< 0x20`, except tab and newline) or
+DEL (`0x7F`).
+
+- **Access:** pure helper (no auth, no storage, no state change).
+- **Returns:** `Ok(())` when the text is valid.
+- **Errors:** `MemoTooLong` (313).
 
 ---
 

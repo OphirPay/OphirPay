@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 
-import { useCallback } from "react";
-
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/utils";
 
@@ -23,12 +21,12 @@ export function CopyButton({ value, label = "Copy", className, title }: CopyButt
   const { copy, state } = useCopyToClipboard();
   const copied = state.copied;
 
-  const handleCopy = useCallback(() => {
+  const handleCopy = () => {
     void copy(value);
-  }, [copy, value]);
+  };
 
   return (
-    <button
+    <button type="button"
       onClick={handleCopy}
       title={title ?? `Copy ${label.toLowerCase()}`}
       aria-label={title ?? `Copy ${label.toLowerCase()}`}

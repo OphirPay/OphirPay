@@ -17,7 +17,7 @@ import {
   notifySessionRevoked,
   resetPendingWork,
 } from "@/lib/session-lifecycle";
-import { fetchXlmBalance } from "@/lib/stellar";
+import { fetchXlmAccountDetails } from "@/lib/stellar";
 import type { MultiWalletState, WalletId } from "@/lib/wallets";
 import { getAvailableWallets, getWalletConnector, setActiveWalletId } from "@/lib/wallets";
 
@@ -42,6 +42,7 @@ const initialWalletState: MultiWalletState = {
   publicKey: null,
   network: null,
   balance: null,
+  subentryCount: null,
   balanceLoading: false,
   activeWalletId: null,
 };
@@ -63,12 +64,12 @@ export function MultiWalletProvider({ children }: { children: React.ReactNode })
   const loadBalance = useCallback(async (publicKey: string) => {
     setWallet((prev) => ({ ...prev, balanceLoading: true }));
     try {
-      const balance = await fetchXlmBalance(publicKey);
+      const { balance, subentryCount } = await fetchXlmAccountDetails(publicKey);
       // Ignore stale responses: a balance fetch that resolves after a
       // disconnect (or an account switch) must not repopulate the cache.
       setWallet((prev) =>
         prev.connected && prev.publicKey === publicKey
-          ? { ...prev, balance, balanceLoading: false }
+          ? { ...prev, balance, subentryCount, balanceLoading: false }
           : prev,
       );
     } catch {
@@ -100,6 +101,7 @@ export function MultiWalletProvider({ children }: { children: React.ReactNode })
                 publicKey,
                 network,
             balance: null,
+            subentryCount: null,
             balanceLoading: true,
             activeWalletId: walletId,
           });
@@ -149,6 +151,7 @@ export function MultiWalletProvider({ children }: { children: React.ReactNode })
           publicKey,
           network,
           balance: null,
+          subentryCount: null,
           balanceLoading: true,
           activeWalletId: walletId,
         });

@@ -261,7 +261,7 @@ export default function RBACPage() {
             </label>
             <div className="flex gap-2">
               {([Role.Admin, Role.Operator, Role.Auditor] as RoleValue[]).map((r) => (
-                <button
+                <button type="button"
                   key={r}
                   onClick={() => setGrantRoleVal(r)}
                   className={`flex-1 px-3 py-2 rounded-lg border text-sm font-medium transition-all ${

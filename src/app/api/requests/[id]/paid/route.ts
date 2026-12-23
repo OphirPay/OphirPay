@@ -3,12 +3,14 @@ import {
   badRequestError,
   handleApiError,
   notFoundError,
+  requireJsonContentType,
   successResponse,
 } from "@/lib/api-response";
 import { verifyCsrf } from "@/lib/csrf";
 import { withMetrics } from "@/lib/metrics-middleware";
 import {
-  expireDuePaymentRequests,
+  expireSinglePaymentRequest,
+  isPaymentRequestOverdue,
   markPaymentRequestPaid,
   transactionPaysRequest,
 } from "@/lib/payment-request-lifecycle";
@@ -23,6 +25,9 @@ export const POST = withMetrics(
     { params }: { params: Promise<{ id: string }> },
   ) {
     try {
+      const contentTypeError = requireJsonContentType(request);
+      if (contentTypeError) return contentTypeError;
+
       const csrfError = verifyCsrf(request);
       if (csrfError) return csrfError;
 
@@ -33,11 +38,14 @@ export const POST = withMetrics(
         return badRequestError("A valid transaction hash is required.");
       }
 
-      await expireDuePaymentRequests();
       const paymentRequest = await prisma.paymentRequest.findUnique({
         where: { id },
       });
       if (!paymentRequest) return notFoundError("Payment request");
+      if (isPaymentRequestOverdue(paymentRequest)) {
+        await expireSinglePaymentRequest(paymentRequest.id);
+        return badRequestError("This payment request is no longer payable.");
+      }
       if (paymentRequest.status !== "PENDING") {
         return badRequestError("This payment request is no longer payable.");
       }

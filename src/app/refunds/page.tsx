@@ -258,7 +258,7 @@ export default function RefundsPage() {
         </div>
         <div className="flex gap-2">
           <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden" role="tablist" aria-label="Refund views">
-            <button
+            <button type="button"
               onClick={() => setActiveTab("list")}
               role="tab"
               aria-selected={activeTab === "list"}
@@ -270,7 +270,7 @@ export default function RefundsPage() {
             >
               List
             </button>
-            <button
+            <button type="button"
               onClick={() => setActiveTab("analytics")}
               role="tab"
               aria-selected={activeTab === "analytics"}
@@ -478,7 +478,10 @@ export default function RefundsPage() {
             </label>
             <select
               value={formReasonCode}
-              onChange={(e) => setFormReasonCode(parseInt(e.target.value))}
+              onChange={(e) => {
+                const value = Number.parseInt(e.target.value, 10);
+                if (!Number.isNaN(value)) setFormReasonCode(value);
+              }}
               className="w-full px-3 py-2 border rounded-lg dark:bg-gray-800 dark:border-gray-700"
             >
               {REASON_CODES.map((rc) => (

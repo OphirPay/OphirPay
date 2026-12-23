@@ -84,7 +84,7 @@ export function EventFeed() {
         <div className="flex items-center gap-3">
           {/* View toggle */}
           <div className="flex rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-            <button
+            <button type="button"
               onClick={() => setViewMode("live")}
               className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                 viewMode === "live"
@@ -94,7 +94,7 @@ export function EventFeed() {
             >
               {transport === "ws" ? "WS Live" : "SSE Live"}
             </button>
-            <button
+            <button type="button"
               onClick={() => setViewMode("onchain")}
               className={`px-3 py-1.5 text-xs font-medium transition-colors ${
                 viewMode === "onchain"
@@ -198,13 +198,14 @@ export function EventFeed() {
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
+              <caption className="sr-only">On-chain payment records</caption>
               <thead>
                 <tr className="text-left text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50">
-                  <th className="py-3 px-4 font-medium">#</th>
-                  <th className="py-3 px-4 font-medium">From → To</th>
-                  <th className="py-3 px-4 font-medium">Amount</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 px-4 font-medium">TX</th>
+                  <th scope="col" className="py-3 px-4 font-medium">#</th>
+                  <th scope="col" className="py-3 px-4 font-medium">From → To</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Amount</th>
+                  <th scope="col" className="py-3 px-4 font-medium">Status</th>
+                  <th scope="col" className="py-3 px-4 font-medium">TX</th>
                 </tr>
               </thead>
               <tbody>

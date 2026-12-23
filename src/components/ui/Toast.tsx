@@ -146,7 +146,7 @@ function ToastViewport({
                 </p>
               )}
             </div>
-            <button
+            <button type="button"
               onClick={() => onDismiss(t.id)}
               aria-label="Dismiss notification"
               className="shrink-0 p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"

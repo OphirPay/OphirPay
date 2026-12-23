@@ -10,10 +10,12 @@ import {
   sanitizeCsvField as serverSanitize,
 } from "@/lib/export-csv";
 
-const { mockPaymentFindMany, mockGetAuthContext } = vi.hoisted(() => ({
-  mockPaymentFindMany: vi.fn(),
-  mockGetAuthContext: vi.fn(),
-}));
+const { mockPaymentFindMany, mockGetAuthContext, mockRateIncrement } =
+  vi.hoisted(() => ({
+    mockPaymentFindMany: vi.fn(),
+    mockGetAuthContext: vi.fn(),
+    mockRateIncrement: vi.fn(),
+  }));
 
 vi.mock("@/lib/prisma", () => ({
   default: { payment: { findMany: mockPaymentFindMany } },
@@ -23,11 +25,40 @@ vi.mock("@/lib/auth-session", () => ({
   getAuthContext: mockGetAuthContext,
 }));
 
+vi.mock("@/lib/logger", () => ({
+  logger: {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    request: vi.fn(),
+    metric: vi.fn(),
+    timing: vi.fn(),
+  },
+}));
+
+vi.mock("@/lib/rate-limit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/rate-limit")>();
+  return {
+    ...actual,
+    getRateLimitStore: () => ({
+      increment: mockRateIncrement,
+      reset: vi.fn(),
+    }),
+  };
+});
+
 import { GET as exportCsvRoute } from "@/app/api/export/csv/route";
 
 describe("Issue #1959: CSV formula injection sanitization", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetAuthContext.mockResolvedValue({ userId: "user-1959" });
+    mockRateIncrement.mockResolvedValue({
+      allowed: true,
+      remaining: 19,
+      resetAt: Date.now() + 60_000,
+    });
   });
 
   describe("sanitizeCsvField", () => {
@@ -103,19 +134,26 @@ describe("Issue #1959: CSV formula injection sanitization", () => {
       const req = new Request("http://localhost/api/export/csv");
       const res = await exportCsvRoute(req);
       expect(res.status).toBe(401);
+      expect(res.headers.get("Deprecation")).toBe("true");
     });
 
-    it("returns sanitized CSV for authenticated users", async () => {
-      mockGetAuthContext.mockResolvedValue({ userId: "user-1959" });
+    it("streams sanitized CSV through the successor exporter", async () => {
       mockPaymentFindMany.mockResolvedValue([
         {
           id: "pay_1",
-          amount: { toString: () => "50.0000000" },
+          userId: "user-1959",
+          amount: {
+            toString: () => "50.0000000",
+            toFixed: () => "50.0000000",
+          },
           assetCode: "USDC",
           status: "SUCCESS",
           createdAt: new Date("2026-11-19T00:00:00.000Z"),
           memo: "=cmd|'/C calc'!A0",
           transactionHash: "-tx-hash-dangerous",
+          sourceAccountId: null,
+          destAccountId: null,
+          metadata: null,
         },
       ]);
 
@@ -123,9 +161,53 @@ describe("Issue #1959: CSV formula injection sanitization", () => {
       const res = await exportCsvRoute(req);
       expect(res.status).toBe(200);
       expect(res.headers.get("Content-Type")).toContain("text/csv");
+      expect(res.headers.get("Deprecation")).toBe("true");
+      expect(res.headers.get("Link")).toBe(
+        '</api/payments/export>; rel="successor-version"'
+      );
+      expect(mockPaymentFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({ take: 250 })
+      );
+      expect(mockRateIncrement).toHaveBeenCalledWith(
+        "payments:export:user-1959",
+        expect.any(Number),
+        expect.any(Number)
+      );
       const text = await res.text();
       expect(text).toContain("'=cmd|'/C calc'!A0");
       expect(text).toContain("'-tx-hash-dangerous");
+    });
+
+    it("shares the successor export quota and surfaces 429", async () => {
+      mockRateIncrement.mockResolvedValueOnce({
+        allowed: false,
+        remaining: 0,
+        resetAt: Date.now() + 30_000,
+      });
+
+      const res = await exportCsvRoute(
+        new Request("http://localhost/api/export/csv")
+      );
+
+      expect(res.status).toBe(429);
+      expect(res.headers.get("Deprecation")).toBe("true");
+      expect(mockPaymentFindMany).not.toHaveBeenCalled();
+    });
+
+    it("forces CSV format and forwards filters to the streaming exporter", async () => {
+      mockPaymentFindMany.mockResolvedValue([]);
+
+      const res = await exportCsvRoute(
+        new Request(
+          "http://localhost/api/export/csv?format=json&status=COMPLETED"
+        )
+      );
+      await res.text();
+
+      expect(res.headers.get("X-Export-Format")).toBe("csv");
+      expect(mockPaymentFindMany.mock.calls[0][0]).toMatchObject({
+        where: { userId: "user-1959", status: "COMPLETED" },
+      });
     });
   });
 });

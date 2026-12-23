@@ -5,7 +5,7 @@ contracts — `OphirPayContract` (the payment orchestration contract) and
 `PaymentEventEmitter` (the on-chain event emitter).
 
 - **OphirPay contract:** `contracts/ophirpay/src/lib.rs` — 94 public functions
-- **Emitter contract:** `contracts/emitter/src/lib.rs` — 15 public functions
+- **Emitter contract:** `contracts/emitter/src/lib.rs` — 16 public functions
 - **SDK:** `soroban-sdk = 27.0.5`
 - **Error types:** `PaymentError` (OphirPay) and `EmitterError` (Emitter)
 
@@ -151,29 +151,33 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 | 95   | `StakingAlreadyActive`      | Staking already active.                            |
 | 96   | `RewardsPoolEmpty`          | Rewards pool is empty.                             |
 | 97   | `UnstakingPeriodActive`     | Unstaking period active.                           |
+| 321  | `UpgradeAlreadyPending`     | An upgrade is already pending; cancel it first.    |
 | 98+  | _(reserved)_                | Reserved for future expansion.                     |
 
 ## EmitterError codes
 
 `EmitterError` is defined in `contracts/emitter/src/lib.rs` (line 40).
 
-| Code  | Variant                   | Description                                 |
-| ----- | ------------------------- | ------------------------------------------- |
-| 1     | `NotInitialized`          | Emitter not initialized.                    |
-| 2     | `AlreadyInitialized`      | `init` called twice.                        |
-| 3     | `EventNotFound`           | Event `id` does not exist.                  |
-| 4     | `Unauthorized`            | Caller not authorized / not allowed source. |
-| 5     | `UpgradeNotProposed`      | No upgrade proposed.                        |
-| 6     | `UpgradeTimelockActive`   | Upgrade timelock active.                    |
-| 7     | `ContractPaused`          | Emitter paused.                             |
-| 8     | `InvalidAmount`           | Amount invalid.                             |
-| 9     | `DuplicateEvent`          | Duplicate event.                            |
-| 10    | `MaxEventsReached`        | Event limit reached.                        |
-| 11    | `ReentrantCall`           | Reentrancy guard triggered.                 |
-| 12    | `InvalidTxHash`           | Invalid transaction hash.                   |
-| 13    | `EmitFailed`              | Event emission failed.                      |
-| 14    | `CrossContractCallFailed` | Cross-contract call failed.                 |
-| 20–99 | _(reserved)_              | Reserved for future expansion.              |
+| Code  | Variant                   | Description                                   |
+| ----- | ------------------------- | --------------------------------------------- |
+| 1     | `NotInitialized`          | Emitter not initialized.                      |
+| 2     | `AlreadyInitialized`      | Contract already initialized (legacy `init`). |
+| 3     | `EventNotFound`           | Event `id` does not exist.                    |
+| 4     | `Unauthorized`            | Caller not authorized / not allowed source.   |
+| 5     | `UpgradeNotProposed`      | No upgrade proposed.                          |
+| 6     | `UpgradeTimelockActive`   | Upgrade timelock active.                      |
+| 7     | `ContractPaused`          | Emitter paused.                               |
+| 8     | `InvalidAmount`           | Amount invalid.                               |
+| 9     | `DuplicateEvent`          | Duplicate event.                              |
+| 10    | `MaxEventsReached`        | Event limit reached.                          |
+| 11    | `ReentrantCall`           | Reentrancy guard triggered.                   |
+| 12    | `InvalidTxHash`           | Invalid transaction hash.                     |
+| 13    | `EmitFailed`              | Event emission failed.                        |
+| 14    | `CrossContractCallFailed` | Cross-contract call failed.                   |
+| 15    | `InvalidPageBounds`       | Invalid pagination bounds.                    |
+| 16    | `PageLimitExceeded`       | `limit` exceeds `MAX_PAGE_LIMIT`.             |
+| 17    | `UpgradeAlreadyPending`   | Upgrade already pending; cancel first.        |
+| 18–99 | _(reserved)_              | Reserved for future expansion.                |
 
 ---
 
@@ -181,17 +185,23 @@ smallest unit. `u64` timestamps are Unix epoch seconds.
 
 ## Initialization & identity
 
-### `init(owner: Address) -> Result<u32, PaymentError>`
+### `__constructor(env: Env, owner: Address)`
 
-Initializes the contract with `owner` as the owner. Owner must authorize.
+Runs atomically during deployment and sets `owner` as the contract owner. No
+separate `init` transaction is needed, so there is no front-run window between
+deploy and initialization.
 
-- **Access:** owner auth (the new owner).
-- **Errors:** `AlreadyInitialized` (2).
+- **Access:** none beyond the deployment transaction; runs only at deploy time.
 - **Example:**
   ```bash
-  stellar contract invoke --id $CONTRACT --source $OWNER \
-    -- init --owner $OWNER
+  stellar contract deploy --wasm ophirpay_contract.wasm \
+    --source-account $DEPLOYER --network testnet \
+    -- --owner $OWNER
   ```
+
+A legacy `init(owner: Address) -> Result<u32, PaymentError>` entry point is
+retained for ABI compatibility; on constructor-deployed contracts it returns
+`AlreadyInitialized` (2).
 
 ### `get_owner() -> Result<Address, PaymentError>`
 
@@ -318,6 +328,26 @@ Pure function: computes `amount * fee_bps / 10_000` (integer math).
 ---
 
 ## Timelock
+
+### `set_timelock_enabled(caller: Address, enabled: bool) -> Result<Option<u64>, PaymentError>`
+
+Enables or disables the 24h admin timelock.
+
+- Enabling (`true`) takes effect immediately and returns `None`.
+- Disabling (`false`) while the timelock is on queues a
+  `TimelockAction::SetTimelockEnabled(false)` action for the standard 24h delay
+  and returns `Some(action_id)`. The timelock stays enabled until that action is
+  executed via `execute_timelocked_action`; admin setters remain queued in the
+  meantime.
+- **Access:** owner-only (`caller.require_auth()` + `require_owner`).
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+
+### `is_timelock_enabled() -> bool`
+
+Returns whether admin setters are currently routed through the 24h timelock
+(defaults to `true`).
+
+- **Access:** public read.
 
 ### `propose_timelocked_action(caller: Address, action_type: String, target: String, data: String) -> Result<u64, PaymentError>`
 
@@ -585,10 +615,13 @@ Withdraws locked funds in an emergency.
 
 ### `propose_upgrade(caller: Address, new_wasm_hash: BytesN<32>) -> Result<(), PaymentError>`
 
-Proposes a contract upgrade to `new_wasm_hash`.
+Proposes a contract upgrade to `new_wasm_hash`. Rejects a second proposal while
+one is already pending (`UpgradeAlreadyPending`); call `cancel_upgrade` first.
+A proposal emits an `("upgrade", "proposed")` event carrying
+`(new_wasm_hash, unlock_at)`.
 
 - **Access:** owner-only (`caller.require_auth()` + `require_owner`).
-- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4), `UpgradeAlreadyPending` (321).
 
 ### `execute_upgrade() -> Result<(), PaymentError>`
 
@@ -926,17 +959,22 @@ returns an empty, untruncated list.
 
 ## Initialization & identity
 
-### `init(owner: Address) -> Result<u32, EmitterError>`
+### `__constructor(env: Env, owner: Address)`
 
-Initializes the emitter with `owner`.
+Runs atomically during deployment and sets `owner` as the emitter owner and
+`EVENT_COUNT` to `0`.
 
-- **Access:** owner auth (the new owner).
-- **Errors:** `AlreadyInitialized` (2).
+- **Access:** none beyond the deployment transaction; runs only at deploy time.
 - **Example:**
   ```bash
-  stellar contract invoke --id $EMITTER --source $OWNER \
-    -- init --owner $OWNER
+  stellar contract deploy --wasm ophirpay_emitter.wasm \
+    --source-account $DEPLOYER --network testnet \
+    -- --owner $OWNER
   ```
+
+A legacy `init(owner: Address) -> Result<u32, EmitterError>` entry point is
+retained for ABI compatibility; on constructor-deployed contracts it returns
+`AlreadyInitialized` (2).
 
 ### `get_owner() -> Result<Address, EmitterError>`
 
@@ -953,8 +991,9 @@ Returns the emitter owner.
 
 Records a payment event and publishes it; returns the event ID.
 
-- **Access:** actor auth (`caller.require_auth()`) **and** allow-list: caller
-  must equal the configured allowed source (or the owner). Rejects with
+- **Access:** actor auth (`caller.require_auth()`) **and** fail-closed
+  allow-list: the owner may always emit; a configured allowed source may emit;
+  while no allowed source is configured, only the owner may emit. Rejects with
   `Unauthorized` otherwise.
 - **Errors:** `NotInitialized` (1), `Unauthorized` (4), `ContractPaused` (7),
   `InvalidAmount` (8), `InvalidTxHash` (12), `MaxEventsReached` (10),
@@ -972,6 +1011,20 @@ Returns a stored payment event.
 - **Access:** public read.
 - **Errors:** `EventNotFound` (3).
 
+### `get_events(start: u64, limit: u32) -> Result<Vec<PaymentEvent>, EmitterError>`
+
+Returns a paginated range of stored payment events.
+
+- **Access:** public read.
+- **Ordering:** ascending event ID (insertion order), capped at the latest stored
+  event. Legacy events are converted to the current `PaymentEvent` shape on read.
+- **Pagination:** `start` is the 1-indexed first event ID to include and `limit`
+  is the maximum number of events to return, capped at `MAX_PAGE_LIMIT` (100).
+  A `start` of `0`, a `start` greater than `get_event_count()`, or a `limit` of
+  `0` returns an empty vector. Combine with `get_event_count()` to compute total
+  pages: `total_pages = (count + limit - 1) / limit`.
+- **Errors:** `PageLimitExceeded` (16) when `limit > MAX_PAGE_LIMIT`.
+
 ### `get_event_count() -> u64`
 
 Returns the number of emitted events.
@@ -984,8 +1037,10 @@ Returns the number of emitted events.
 
 ### `set_allowed_source(caller: Address, source: Option<Address>) -> Result<(), EmitterError>`
 
-Sets (or clears, with `None`) the allow-listed source contract. When set,
-only this address may call `emit_payment`.
+Sets (or clears, with `None`) the allow-listed source contract. When set, the
+owner and this address may call `emit_payment`; other addresses are rejected.
+When unset, the contract fails closed and only the owner may emit. Set this to
+the OphirPay orchestrator during deployment.
 
 - **Access:** owner-only (`caller.require_auth()` + owner check).
 - **Errors:** `NotInitialized` (1), `Unauthorized` (4).
@@ -1002,10 +1057,13 @@ Returns the allow-listed source, if set.
 
 ### `propose_upgrade(caller: Address, new_wasm_hash: BytesN<32>) -> Result<(), EmitterError>`
 
-Proposes an upgrade to `new_wasm_hash`.
+Proposes an upgrade to `new_wasm_hash`. Rejects a second proposal while one is
+already pending (`UpgradeAlreadyPending`); call `cancel_upgrade` first. A
+proposal emits an `("upgrade", "proposed")` event carrying
+`(new_wasm_hash, unlock_at)`.
 
 - **Access:** owner-only (`caller.require_auth()` + owner check).
-- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4), `UpgradeAlreadyPending` (17).
 
 ### `execute_upgrade() -> Result<(), EmitterError>`
 

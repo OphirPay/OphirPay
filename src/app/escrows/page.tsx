@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 
+import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -182,12 +183,28 @@ export default function EscrowsPage() {
           {error?.message || "Unable to load escrows from the Stellar network."}
         </div>
       ) : escrows.length === 0 ? (
-        <Card className="p-8 text-center">
-          <h2 className="font-semibold text-gray-900 dark:text-white">No escrows yet</h2>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            New escrows appear here after their creation transaction confirms.
-          </p>
-        </Card>
+        <EmptyState
+          icon={
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 3v18m9-9H3"
+              />
+            </svg>
+          }
+          title="No escrows yet"
+          description="New escrows appear here after their creation transaction confirms."
+          actionLabel="Create escrow"
+          onAction={() => setShowCreate(true)}
+        />
       ) : (
         <div
           ref={tbodyRef}

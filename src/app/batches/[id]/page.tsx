@@ -7,11 +7,14 @@ import { useParams } from "next/navigation";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { useApiMutation,useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { detailTitle } from "@/lib/page-titles";
 import { formatAmount, getStatusColor, shortenAddress,timeAgo } from "@/lib/utils";
 import type { BatchWithProgress } from "@/types";
 
 export default function BatchDetailPage() {
   const { id } = useParams<{ id: string }>();
+  usePageTitle(detailTitle("Batch", id));
 
   const {
     data: batch,
@@ -55,7 +58,7 @@ export default function BatchDetailPage() {
             {error || "Batch not found"}
           </p>
           <div className="flex gap-3 mt-2">
-            <button
+            <button type="button"
               onClick={() => refetch()}
               className="text-sm text-red-600 dark:text-red-400 underline"
             >
@@ -88,7 +91,7 @@ export default function BatchDetailPage() {
             </div>
             <div className="flex items-center gap-3">
               {batch.progress.failed > 0 && (
-                <button
+                <button type="button"
                   onClick={handleRetry}
                   disabled={retryMutation.isPending}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-500 text-white text-sm font-medium hover:bg-amber-600 transition-colors active:scale-95 disabled:opacity-50"
@@ -182,12 +185,13 @@ export default function BatchDetailPage() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
+                <caption className="sr-only">Batch payment items</caption>
                 <thead>
                   <tr className="text-left text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-900/50">
-                    <th className="py-3 px-5 font-medium">#</th>
-                    <th className="py-3 px-5 font-medium">Amount</th>
-                    <th className="py-3 px-5 font-medium">Status</th>
-                    <th className="py-3 px-5 font-medium">Memo</th>
+                    <th scope="col" className="py-3 px-5 font-medium">#</th>
+                    <th scope="col" className="py-3 px-5 font-medium">Amount</th>
+                    <th scope="col" className="py-3 px-5 font-medium">Status</th>
+                    <th scope="col" className="py-3 px-5 font-medium">Memo</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -202,7 +206,7 @@ export default function BatchDetailPage() {
                           {i + 1}
                         </td>
                         <td className="py-3 px-5 font-mono font-medium text-gray-900 dark:text-white">
-                          {formatAmount(item.amount, item.assetCode)}
+                          {formatAmount(Number(item.amount), item.assetCode)}
                         </td>
                         <td className="py-3 px-5">
                           <span

@@ -6,6 +6,7 @@ import {
   badRequestError,
   forbiddenError,
   handleApiError,
+  requireJsonContentType,
   successResponse,
   unauthorizedError,
   validationError,
@@ -103,6 +104,9 @@ const rbacMutationSchema = z.object({
  */
 export const POST = withMetrics("POST /api/rbac", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

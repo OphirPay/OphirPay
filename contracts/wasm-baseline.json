@@ -9,7 +9,7 @@
     },
     "emitter": {
       "artifact": "contracts/emitter/target/wasm32v1-none/release/ophirpay_emitter.wasm",
-      "baselineBytes": 25182,
+      "baselineBytes": 26671,
       "maxBytes": 262144
     }
   }

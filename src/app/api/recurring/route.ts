@@ -7,6 +7,7 @@ import {
   unauthorizedError,
   validationError,
 } from "@/lib/api-response";
+import { requireIdempotencyKey, withIdempotency } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
@@ -14,6 +15,7 @@ import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import { createRecurrenceSchema, paginationSchema } from "@/lib/validation-schemas";
+import { requireFeature } from "@/lib/feature-gate";
 
 const updateRecurrenceSchema = z.object({
   id: z.string().min(1),
@@ -21,6 +23,9 @@ const updateRecurrenceSchema = z.object({
 });
 
 export const GET = withMetrics("GET /api/recurring", withRequestLogging(async function GET(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) {
@@ -56,6 +61,9 @@ export const GET = withMetrics("GET /api/recurring", withRequestLogging(async fu
 }));
 
 export const POST = withMetrics("POST /api/recurring", withRequestLogging(async function POST(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -81,27 +89,39 @@ export const POST = withMetrics("POST /api/recurring", withRequestLogging(async 
       case "YEARLY": nextRunAt.setFullYear(nextRunAt.getFullYear() + 1); break;
     }
 
-    const recurrence = await prisma.recurrence.create({
-      data: {
-        name: parsed.data.name,
-        frequency: parsed.data.frequency,
-        amount: parsed.data.amount,
-        assetCode: parsed.data.assetCode,
-        destAddress: parsed.data.destAddress,
-        description: parsed.data.description,
-        nextRunAt,
-        userId: auth.userId,
-      },
-    });
+    const idempotency = requireIdempotencyKey(request);
+    if (!idempotency.ok) return idempotency.response;
 
-    logger.info("Recurring payment created", { id: recurrence.id });
-    return successResponse(recurrence, undefined, 201);
+    return await withIdempotency(
+      request,
+      { userId: auth.userId, key: idempotency.key },
+      async () => {
+        const recurrence = await prisma.recurrence.create({
+          data: {
+            name: parsed.data.name,
+            frequency: parsed.data.frequency,
+            amount: parsed.data.amount,
+            assetCode: parsed.data.assetCode,
+            destAddress: parsed.data.destAddress,
+            description: parsed.data.description,
+            nextRunAt,
+            userId: auth.userId,
+          },
+        });
+
+        logger.info("Recurring payment created", { id: recurrence.id });
+        return successResponse(recurrence, undefined, 201);
+      }
+    );
   } catch (err) {
     return handleApiError(err, "POST /api/recurring");
   }
 }));
 
 export const PATCH = withMetrics("PATCH /api/recurring", withRequestLogging(async function PATCH(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;

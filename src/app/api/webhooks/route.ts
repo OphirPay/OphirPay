@@ -13,16 +13,25 @@ import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { MAX_WEBHOOKS_PER_USER } from "@/lib/rate-limit";
 import { withRequestLogging } from "@/lib/request-logging";
+import {
+  runSerializableTransaction,
+  webhookLimitError,
+} from "@/lib/resource-limits";
 import {
   createWebhookSchema,
   isAllowedWebhookProtocol,
 } from "@/lib/validation/webhook";
 import { isSafeWebhookUrl } from "@/lib/webhook-url-guard";
+import { requireFeature } from "@/lib/feature-gate";
 
 // ── GET /api/webhooks ─────────────────────────────────────────
 
 export const GET = withMetrics("GET /api/webhooks", withRequestLogging(async function GET(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError("Authentication required.");
@@ -41,6 +50,9 @@ export const GET = withMetrics("GET /api/webhooks", withRequestLogging(async fun
 // ── POST /api/webhooks ────────────────────────────────────────
 
 export const POST = withMetrics("POST /api/webhooks", withRequestLogging(async function POST(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -72,15 +84,28 @@ export const POST = withMetrics("POST /api/webhooks", withRequestLogging(async f
 
     const secret = crypto.randomBytes(32).toString("hex");
 
-    const webhook = await prisma.webhook.create({
-      data: {
-        url: parsed.data.url,
-        events: JSON.stringify(parsed.data.events),
-        isActive: parsed.data.isActive,
-        secret,
-        userId: auth.userId, // never trust a client-supplied userId
-      },
-    });
+    const webhook = await runSerializableTransaction(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.webhook.count({
+            where: { userId: auth.userId },
+          });
+          if (existing >= MAX_WEBHOOKS_PER_USER) return null;
+
+          return tx.webhook.create({
+            data: {
+              url: parsed.data.url,
+              events: JSON.stringify(parsed.data.events),
+              isActive: parsed.data.isActive,
+              secret,
+              userId: auth.userId, // never trust a client-supplied userId
+            },
+          });
+        },
+        { isolationLevel: "Serializable" }
+      )
+    );
+    if (!webhook) return webhookLimitError();
 
     logger.info("Webhook created", { id: webhook.id, url: webhook.url });
 
@@ -93,6 +118,9 @@ export const POST = withMetrics("POST /api/webhooks", withRequestLogging(async f
 // ── PATCH /api/webhooks?id=... (rotate secret) ────────────────
 
 export async function PATCH(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -129,6 +157,9 @@ export async function PATCH(request: Request) {
 // ── DELETE /api/webhooks?id=... ────────────────────────────────
 
 export const DELETE = withMetrics("DELETE /api/webhooks", withRequestLogging(async function DELETE(request: Request) {
+  const featureOff = requireFeature("WEBHOOKS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;

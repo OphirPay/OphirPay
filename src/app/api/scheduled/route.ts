@@ -9,21 +9,29 @@ import {
   unauthorizedError,
   validationError,
 } from "@/lib/api-response";
+import { requireIdempotencyKey, withIdempotency } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import {
   createScheduledPaymentSchema,
   paginationSchema,
 } from "@/lib/validation-schemas";
+import { requireFeature } from "@/lib/feature-gate";
 
 const UNAUTHORIZED_MESSAGE =
   "Authentication required. Connect your wallet or provide an API key.";
 
 /** List the authenticated user's scheduled payments, soonest first. */
-export const GET = withRequestLogging(async function GET(request: Request) {
+export const GET = withMetrics(
+  "GET /api/scheduled",
+  withRequestLogging(async function GET(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError(UNAUTHORIZED_MESSAGE);
@@ -56,10 +64,15 @@ export const GET = withRequestLogging(async function GET(request: Request) {
   } catch (err) {
     return handleApiError(err, "GET /api/scheduled");
   }
-});
+}));
 
 /** Create a scheduled payment. The date must be in the future. */
-export const POST = withRequestLogging(async function POST(request: Request) {
+export const POST = withMetrics(
+  "POST /api/scheduled",
+  withRequestLogging(async function POST(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const contentTypeError = requireJsonContentType(request);
     if (contentTypeError) return contentTypeError;
@@ -74,29 +87,45 @@ export const POST = withRequestLogging(async function POST(request: Request) {
     const parsed = createScheduledPaymentSchema.safeParse(body);
     if (!parsed.success) return validationError(parsed.error);
 
-    const payment = await prisma.scheduledPayment.create({
-      data: {
-        userId: auth.userId,
-        amount: parsed.data.amount,
-        assetCode: parsed.data.assetCode,
-        assetIssuer: parsed.data.assetIssuer,
-        destAddress: parsed.data.destAddress,
-        memo: parsed.data.memo,
-        scheduledAt: new Date(parsed.data.scheduledAt),
-      },
-    });
+    const idempotency = requireIdempotencyKey(request);
+    if (!idempotency.ok) return idempotency.response;
 
-    logger.info("Scheduled payment created", { id: payment.id });
-    return successResponse({ ...payment, amount: payment.amount.toString() }, undefined, 201);
+    return await withIdempotency(
+      request,
+      { userId: auth.userId, key: idempotency.key },
+      async () => {
+        const payment = await prisma.scheduledPayment.create({
+          data: {
+            userId: auth.userId,
+            amount: parsed.data.amount,
+            assetCode: parsed.data.assetCode,
+            assetIssuer: parsed.data.assetIssuer,
+            destAddress: parsed.data.destAddress,
+            memo: parsed.data.memo,
+            scheduledAt: new Date(parsed.data.scheduledAt),
+          },
+        });
+
+        logger.info("Scheduled payment created", { id: payment.id });
+        return successResponse(
+          { ...payment, amount: payment.amount.toString() },
+          undefined,
+          201
+        );
+      }
+    );
   } catch (err) {
     return handleApiError(err, "POST /api/scheduled");
   }
-});
+}));
 
 /** Cancel a scheduled payment that has not been executed yet. */
-export const DELETE = withRequestLogging(async function DELETE(
-  request: Request
-) {
+export const DELETE = withMetrics(
+  "DELETE /api/scheduled",
+  withRequestLogging(async function DELETE(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -121,4 +150,4 @@ export const DELETE = withRequestLogging(async function DELETE(
   } catch (err) {
     return handleApiError(err, "DELETE /api/scheduled");
   }
-});
+}));

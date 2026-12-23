@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { nativeToScVal } from "@stellar/stellar-sdk";
 
-import { badRequestError,handleApiError, notFoundError, successResponse, unauthorizedError } from "@/lib/api-response";
+import { handleApiError, notFoundError, successResponse, unauthorizedError, validateIdParam } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
 import { verifyCsrf } from "@/lib/csrf";
@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
+import { requireFeature } from "@/lib/feature-gate";
 
 /**
  * GET /api/recurring/[id] — single recurring payment lookup
@@ -18,6 +19,9 @@ export const GET = withMetrics("GET /api/recurring/[id]", withRequestLogging(asy
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const auth = await getAuthContext(request);
     if (!auth) {
@@ -26,12 +30,9 @@ export const GET = withMetrics("GET /api/recurring/[id]", withRequestLogging(asy
       );
     }
 
-    const { id } = await params;
-    const recurringId = parseInt(id, 10);
-
-    if (isNaN(recurringId)) {
-      return notFoundError("Invalid recurring payment ID");
-    }
+    const idResult = validateIdParam(params, "numeric");
+    if (!idResult.ok) return idResult.response;
+    const recurringId = idResult.id;
 
     const result = await simulateContractCall(
       DEFAULT_CONTRACT_ID,
@@ -41,7 +42,7 @@ export const GET = withMetrics("GET /api/recurring/[id]", withRequestLogging(asy
     );
 
     if (result.status === "SIMULATION_FAILED" || !result.returnValue) {
-      return notFoundError(`Recurring payment ${id} not found`);
+      return notFoundError("Recurring payment");
     }
 
     return successResponse(result.returnValue);
@@ -60,6 +61,9 @@ export const PATCH = withMetrics("PATCH /api/recurring/[id]", withRequestLogging
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -67,14 +71,15 @@ export const PATCH = withMetrics("PATCH /api/recurring/[id]", withRequestLogging
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError("Authentication required.");
 
-    const { id } = await params;
-    if (!id) return notFoundError("Invalid recurring payment ID");
+    const idResult = validateIdParam(params, "numeric");
+    if (!idResult.ok) return idResult.response;
+    const id = idResult.id;
 
     const result = await prisma.recurrence.updateMany({
       where: { id, userId: auth.userId },
       data: { isActive: false },
     });
-    if (result.count === 0) return badRequestError("Recurring payment not found");
+    if (result.count === 0) return notFoundError("Recurring payment");
 
     logger.info("Recurring payment cancelled", { id, userId: auth.userId });
     return successResponse({ cancelled: true });

@@ -239,7 +239,7 @@ export default function TimelockPage() {
             </label>
             <div className="grid grid-cols-2 gap-2">
               {ACTION_TYPES.map((t) => (
-                <button
+                <button type="button"
                   key={t}
                   onClick={() => setFormActionType(t)}
                   className={`px-3 py-2 rounded-lg border text-sm font-medium transition-all ${

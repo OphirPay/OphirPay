@@ -7,7 +7,9 @@ import {
   unauthorizedError,
 } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { withRequestLogging } from "@/lib/request-logging";
 import { webhookDeliveriesQuerySchema } from "@/lib/validation-schemas";
 
 /**
@@ -16,10 +18,12 @@ import { webhookDeliveriesQuerySchema } from "@/lib/validation-schemas";
  * Returns delivery history for a webhook (original + replay attempts).
  * Used by the dashboard to surface delivery status.
  */
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export const GET = withMetrics(
+  "GET /api/webhooks/[id]/deliveries",
+  withRequestLogging(async function GET(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> },
+  ) {
   try {
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError("Authentication required.");
@@ -83,4 +87,5 @@ export async function GET(
   } catch (err) {
     return handleApiError(err, "GET /api/webhooks/[id]/deliveries");
   }
-}
+  }),
+);

@@ -27,6 +27,8 @@
  * pair them with (`readCacheHeaders()` in `src/lib/cache.ts`).
  */
 
+import { logger } from "@/lib/logger";
+
 // ── Configuration ──────────────────────────────────────────────
 
 /** Read-only endpoint families the cache knows about. */
@@ -165,13 +167,12 @@ function ensureRedis(): Promise<void> {
       client.on?.("error", () => {});
       await client.connect();
       redis = client;
-      console.log("[api-cache] Using Redis backend");
+      logger.info("[api-cache] Using Redis backend");
     } catch (err) {
       redisUnavailable = true;
-      console.warn(
-        "[api-cache] Redis unavailable — read caching falls back to in-process memory.",
-        String(err)
-      );
+      logger.warn("[api-cache] Redis unavailable — read caching falls back to in-process memory.", {
+        error: String(err),
+      });
     } finally {
       connecting = null;
     }
@@ -197,7 +198,7 @@ async function withRedis<T>(
   try {
     return await op(redis);
   } catch (err) {
-    console.warn("[api-cache] Redis operation failed — disabling L2 cache.", String(err));
+    logger.warn("[api-cache] Redis operation failed — disabling L2 cache.", { error: String(err) });
     redis = null;
     redisUnavailable = true;
     return fallback;

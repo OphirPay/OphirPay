@@ -10,12 +10,15 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { QrCode } from "@/components/ui/QrCode";
 import { WalletSelector } from "@/components/WalletSelector";
 import { useWallet } from "@/hooks/useMultiWallet";
+import { usePageTitle } from "@/hooks/usePageTitle";
+import { PAGE_TITLES } from "@/lib/page-titles";
 import { getAccountExplorerUrl } from "@/lib/stellar";
 import { buildReceivePayload } from "@/lib/stellar-uri";
 import { shortenAddress } from "@/lib/utils";
 import { getWalletConnector, type WalletId } from "@/lib/wallets";
 
 export default function ReceivePage() {
+  usePageTitle(PAGE_TITLES.RECEIVE);
   const { wallet, connect, isConnecting, error, availableWallets } = useWallet();
   const [showSelector, setShowSelector] = useState(false);
   const [connectingWallet, setConnectingWallet] = useState<WalletId | null>(null);
@@ -98,7 +101,7 @@ export default function ReceivePage() {
             Connect a Stellar wallet to generate your receive address and QR
             code, ready to share with senders.
           </p>
-          <button
+          <button type="button"
             onClick={() => setShowSelector(true)}
             disabled={isConnecting}
             className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors disabled:opacity-50"
@@ -135,7 +138,7 @@ export default function ReceivePage() {
                 </div>
               </div>
               {wallet.activeWalletId && (
-                <button
+                <button type="button"
                   onClick={() => connect(wallet.activeWalletId!)}
                   className="shrink-0 px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700 transition-colors"
                 >

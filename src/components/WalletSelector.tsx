@@ -77,7 +77,7 @@ export function WalletSelector({
           const isConnectingWallet = connectingWallet === wallet.id;
 
           return (
-            <button
+            <button type="button"
               key={wallet.id}
               onClick={() => isAvailable && onSelect(wallet.id)}
               disabled={!isAvailable || isConnecting}

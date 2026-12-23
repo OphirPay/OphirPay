@@ -34,6 +34,21 @@ const CORE_ROUTES: [path: string, name: string][] = [
   ["/webhooks", "webhooks"],
 ];
 
+const USER_ROUTES: [path: string, name: string][] = [
+  ["/receive", "receive"],
+  ["/address-book", "address-book"],
+  ["/requests", "requests"],
+  ["/recurring", "recurring"],
+  ["/refunds", "refunds"],
+  ["/escrows", "escrows"],
+  ["/streams", "streams"],
+  ["/events", "events"],
+  ["/analytics", "analytics"],
+  ["/hooks", "hooks"],
+  ["/batches/new", "batches-new"],
+  ["/docs/api", "docs-api"],
+];
+
 const ADMIN_ROUTES: [path: string, name: string][] = [
   ["/multisig", "admin-multisig"],
   ["/governance", "admin-governance"],
@@ -47,7 +62,7 @@ const ADMIN_ROUTES: [path: string, name: string][] = [
   ["/contracts", "admin-contracts"],
 ];
 
-const ROUTES = [...CORE_ROUTES, ...ADMIN_ROUTES];
+const ROUTES = [...CORE_ROUTES, ...USER_ROUTES, ...ADMIN_ROUTES];
 const THEMES: Theme[] = ["light", "dark"];
 
 /** Impacts that fail the run. `moderate`/`minor` are reported, not enforced. */
@@ -135,6 +150,49 @@ for (const theme of THEMES) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible({ timeout: 15_000 });
       await page.waitForSelector("h1, h2", { timeout: 15_000 });
+
+      const results = await new AxeBuilder({ page }).analyze();
+      const blocking = toFindings(results.violations).filter(
+        (finding) => !isDeferred(finding)
+      );
+
+      expect(
+        blocking,
+        `${name} (${theme}) has ${blocking.length} serious/critical accessibility violation(s):\n${describeFindings(blocking)}`
+      ).toEqual([]);
+    });
+  }
+}
+
+/**
+ * Public invoice page (`/pay/[address]`) — the only surface seen by people
+ * outside the organisation. Scanned in three states: a plain payment link, a
+ * pending invoice, and an invalid address.
+ */
+const VALID_PAY_ADDRESS = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const INVALID_PAY_ADDRESS = "not-a-stellar-address";
+
+const PAY_STATES: [name: string, path: string, readySelector: string][] = [
+  ["pay-plain", `/pay/${VALID_PAY_ADDRESS}`, "main"],
+  ["pay-pending", `/pay/${VALID_PAY_ADDRESS}?requestId=1`, "main"],
+  ["pay-invalid", `/pay/${INVALID_PAY_ADDRESS}`, "main"],
+];
+
+for (const theme of THEMES) {
+  for (const [name, path, readySelector] of PAY_STATES) {
+    test(`${name} (${theme})`, async ({ page }) => {
+      test.setTimeout(90_000);
+
+      await applyTheme(page, theme);
+      await page.goto(path);
+      await expect(page.locator(readySelector)).toBeVisible({ timeout: 15_000 });
+      await page.waitForSelector("h1, h2", { timeout: 15_000 });
+
+      if (name === "pay-invalid") {
+        await expect(page.getByText(/Invalid Payment Link/i)).toBeVisible({
+          timeout: 15_000,
+        });
+      }
 
       const results = await new AxeBuilder({ page }).analyze();
       const blocking = toFindings(results.violations).filter(

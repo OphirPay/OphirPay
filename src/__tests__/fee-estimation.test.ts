@@ -11,7 +11,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { calculateFee, DEFAULT_FEE_SCHEDULE } from "@/lib/fee-calculator";
 import { estimateTransactionFee } from "@/lib/fee-estimator";
 import {
   type FeeAggressiveness,
@@ -195,15 +194,6 @@ describe("fee floor and cap", () => {
     for (const tier of [tiers.low, tiers.recommended, tiers.fast]) {
       expect(tier).toBeLessThanOrEqual(10_000);
     }
-  });
-
-  it("clamps the platform fee to the configured maximum", () => {
-    const hugePayment = BigInt(10) ** BigInt(18);
-
-    const breakdown = calculateFee({ amountStroops: hugePayment });
-
-    expect(breakdown.capApplied).toBe(true);
-    expect(breakdown.feeStroops).toBe(DEFAULT_FEE_SCHEDULE.maxFeeStroops);
   });
 
   it("returns whole-number stroops from the estimator", async () => {

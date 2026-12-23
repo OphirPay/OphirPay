@@ -89,7 +89,7 @@ export function WalletButton() {
                   ? formatAmount(parseFloat(wallet.balance), "XLM")
                   : "— XLM"}
               </span>
-              <button
+              <button type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   fetchBalance();
@@ -138,7 +138,7 @@ export function WalletButton() {
         </div>
 
         {/* Disconnect */}
-        <button
+        <button type="button"
           onClick={requestDisconnect}
           aria-label="Disconnect wallet"
           className="text-sm text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 transition-colors duration-200"

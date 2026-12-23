@@ -24,6 +24,7 @@
  */
 
 import { sanitizeRateLimitKey } from "@/lib/client-ip";
+import { logger } from "@/lib/logger";
 
 // ── Interface ──────────────────────────────────────────────────
 
@@ -135,7 +136,7 @@ export class RedisRateLimitStore implements RateLimitStore {
 
       if (this.usingFallback) {
         this.usingFallback = false;
-        console.log("[rate-limit] Redis connection restored — resuming normal operation");
+        logger.info("[rate-limit] Redis connection restored — resuming normal operation");
       }
 
       const remaining = Math.max(0, maxRequests - count);
@@ -148,10 +149,9 @@ export class RedisRateLimitStore implements RateLimitStore {
     } catch (err) {
       if (!this.usingFallback) {
         this.usingFallback = true;
-        console.warn(
-          "[rate-limit] Redis unavailable — falling back to in-memory store",
-          err instanceof Error ? err.message : String(err)
-        );
+        logger.warn("[rate-limit] Redis unavailable — falling back to in-memory store", {
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
       return this.fallback.increment(key, windowMs, maxRequests);
     }
@@ -334,7 +334,7 @@ export async function initRateLimitStore(): Promise<void> {
     process.env.UPSTASH_REDIS_REST_URL
   ) {
     _store = createRateLimitStoreFromEnv();
-    console.log("[rate-limit] Using Redis REST backend");
+    logger.info("[rate-limit] Using Redis REST backend");
     return;
   }
 
@@ -350,13 +350,12 @@ export async function initRateLimitStore(): Promise<void> {
       });
       await redis.connect();
       _store = new RedisRateLimitStore(redis);
-      console.log("[rate-limit] Using Redis backend");
+      logger.info("[rate-limit] Using Redis backend");
       return;
     } catch (err) {
-      console.warn(
-        "[rate-limit] Redis unavailable — falling back to in-memory store.",
-        String(err)
-      );
+      logger.warn("[rate-limit] Redis unavailable — falling back to in-memory store.", {
+        error: String(err),
+      });
     }
   }
 
@@ -402,6 +401,12 @@ export const API_KEY_MUTATION_MAX = 10;
 
 /** Maximum simultaneously active (unrevoked, unrotated, unexpired) keys. */
 export const MAX_ACTIVE_API_KEYS = 5;
+
+/** Maximum webhook endpoints a single account may register. */
+export const MAX_WEBHOOKS_PER_USER = 20;
+
+/** Maximum notification hooks a single account may register. */
+export const MAX_HOOKS_PER_USER = 20;
 
 export interface ApiKeyMutationQuota {
   /** Whether the operation may proceed. */

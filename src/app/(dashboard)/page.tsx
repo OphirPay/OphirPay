@@ -172,7 +172,7 @@ export default function TreasuryDashboard() {
               }
               icon="⭐"
               trend={
-                <button
+                <button type="button"
                   onClick={fetchBalance}
                   className="text-xs text-ophir-600 dark:text-ophir-400 hover:underline"
                 >
@@ -332,7 +332,7 @@ export default function TreasuryDashboard() {
               <p className="text-sm text-red-700 dark:text-red-400 mb-2">
                 Failed to load on-chain data: {error}
               </p>
-              <button
+              <button type="button"
                 onClick={() => loadOnChain()}
                 className="text-sm text-red-600 dark:text-red-400 underline hover:no-underline font-medium"
               >
@@ -352,12 +352,13 @@ export default function TreasuryDashboard() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
+                <caption className="sr-only">Recent payments</caption>
                 <thead>
                   <tr className="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-800">
-                    <th className="pb-3 font-medium">Payment</th>
-                    <th className="pb-3 font-medium">Amount</th>
-                    <th className="pb-3 font-medium">Status</th>
-                    <th className="pb-3 font-medium">Date</th>
+                    <th scope="col" className="pb-3 font-medium">Payment</th>
+                    <th scope="col" className="pb-3 font-medium">Amount</th>
+                    <th scope="col" className="pb-3 font-medium">Status</th>
+                    <th scope="col" className="pb-3 font-medium">Date</th>
                   </tr>
                 </thead>
                 <tbody>

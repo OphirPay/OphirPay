@@ -12,7 +12,11 @@ This document describes how the OphirPay `PaymentEventEmitter` Soroban smart con
 
 ### `PaymentEvent`
 
-Stored permanently by event ID.
+Stored under its event ID in contract persistent storage. Entries are **not
+permanent**: Soroban archives storage whose TTL lapses. Each event is bumped to
+`EVENT_TTL_EXTEND_TO` when it is emitted (see [Storage retention](#storage-retention)),
+so it remains readable for roughly three days after its own write; later
+emitter writes do not refresh older event entries.
 
 | Field       | Type      | Description                                             |
 | ----------- | --------- | ------------------------------------------------------- |
@@ -24,21 +28,69 @@ Stored permanently by event ID.
 | `tx_hash`   | `String`  | On-chain transaction hash.                              |
 | `timestamp` | `u64`     | Ledger timestamp when the event was recorded.           |
 
+## Storage Retention
+
+The emitter keeps its storage policy in named constants in
+`contracts/emitter/src/lib.rs`:
+
+| Constant                 | Value    | Scope                                |
+| ------------------------ | -------- | ------------------------------------ |
+| `EVENT_TTL_THRESHOLD`    | `5_000`  | Persistent event entry bump trigger  |
+| `EVENT_TTL_EXTEND_TO`    | `50_000` | Persistent event entry TTL ceiling   |
+| `INSTANCE_TTL_THRESHOLD` | `5_000`  | Instance storage (owner/config) bump |
+| `INSTANCE_TTL_EXTEND_TO` | `50_000` | Instance storage TTL ceiling         |
+
+At roughly five seconds per Stellar ledger, `50_000` ledgers is about
+**three days**. Every successful `emit_payment` extends the TTL of the newly
+stored event and the instance entry back to that ceiling. Because each event
+has its own persistent key, the retention window is measured from when **that
+event** was emitted: emitting newer events does not keep older entries alive,
+so each event archives once its individual TTL lapses. The instance entry
+(owner/config/counter) remains active as long as contract writes keep extending
+it.
+
+Once an event's persistent entry is archived:
+
+- `get_event(id)` and the affected IDs in `get_events(start, limit)` no longer
+  return it (archived entries read as missing; `get_events` skips them while
+  keeping the IDs of surviving entries stable).
+- The event can be recovered by restoring its archived ledger entry through
+  Soroban RPC before calling the getter again.
+- For complete historical event history, off-chain indexers should subscribe to
+  the native `payment_event` topic (see below) and persist normalized events in
+  their own durable store rather than relying on contract storage as an archive.
+
 ## Contract Functions
 
 ### Initialization
 
 ```rust
+pub fn __constructor(env: Env, owner: Address)
+```
+
+- Runs atomically during contract deployment (`stellar contract deploy -- --owner <OWNER_ADDRESS>`).
+- Sets `owner` as the contract owner and `EVENT_COUNT` to `0` before any
+  external call can reach the contract, so there is no deploy-to-init window to
+  front-run. The constructor does not require a separate owner signature: the
+  deployment transaction itself is authenticated and atomic.
+- Sets the instance TTL to `INSTANCE_TTL_EXTEND_TO`.
+
+A legacy initializer is retained for ABI compatibility:
+
+```rust
 pub fn init(env: Env, owner: Address) -> Result<u32, EmitterError>
 ```
 
-- Must be called once before any event can be emitted.
-- `owner` authorizes and becomes the contract owner.
-- Sets `EVENT_COUNT` to `0`.
+- On a contract deployed with the constructor it always returns
+  `AlreadyInitialized` (2).
+- On any legacy deployment that was not constructed with an owner it
+  initializes once, requires `owner` authorization, and sets `EVENT_COUNT` to
+  `0`.
 
 **Errors:**
 
-- `AlreadyInitialized` — contract already initialized.
+- `AlreadyInitialized` — contract was already initialized (always true for
+  constructor-deployed contracts).
 
 ### Emit a Payment Event
 
@@ -55,7 +107,11 @@ pub fn emit_payment(
 ```
 
 - `caller` must authorize the transaction.
-- If an allow-listed source is configured, `caller` must be that source or the owner.
+- Authorization is **fail-closed**:
+  - the owner may always emit;
+  - when an allow-listed source is configured, that source may also emit;
+  - before an allowed source is configured, **only the owner** may emit — every
+    other address is rejected with `Unauthorized`.
 - Rejects emits while the contract is paused.
 - Increments `EVENT_COUNT`, persists the `PaymentEvent`, and emits a native contract event.
 - Returns the newly assigned event ID.
@@ -63,7 +119,8 @@ pub fn emit_payment(
 **Authorization:**
 
 - `caller.require_auth()` is enforced.
-- Allow-list check prevents unauthorized accounts from fabricating events.
+- The fail-closed allow-list prevents arbitrary accounts from fabricating
+  events even before an allowed source has been configured.
 
 **Errors:**
 
@@ -143,8 +200,18 @@ pub fn set_allowed_source(
 ```
 
 - Owner-only function.
-- Sets the only non-owner address that may call `emit_payment`.
-- Pass `None` to clear the allow-list (not recommended in production).
+- Sets the non-owner address (normally the OphirPay orchestrator contract) that
+  may call `emit_payment`.
+- **Set this during deployment** after deploying both contracts:
+
+  ```bash
+  stellar contract invoke --id <EMITTER_CONTRACT_ID> --source <OWNER_KEY> \
+    --network testnet \
+    -- set_allowed_source --caller <OWNER_ADDRESS> --source <OPHIRPAY_CONTRACT_ID>
+  ```
+
+- Pass `None` to clear the allow-list. Clearing it fails closed: only the owner
+  can emit until a source is configured again (not recommended in production).
 
 ## Pause / Upgrade
 
@@ -174,6 +241,8 @@ The contract rejects `emit_payment` while paused (pause is controlled by the orc
 | 12   | `InvalidTxHash`           | Invalid transaction hash.          |
 | 13   | `EmitFailed`              | Generic emit failure.              |
 | 14   | `CrossContractCallFailed` | Cross-contract call failed.        |
+| 15   | `InvalidPageBounds`       | Invalid pagination bounds.         |
+| 16   | `PageLimitExceeded`       | `limit` exceeds `MAX_PAGE_LIMIT`.  |
 
 ## Subscribing via Stellar RPC (Code Example)
 

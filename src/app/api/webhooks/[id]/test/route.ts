@@ -10,7 +10,9 @@ import {
 } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { withRequestLogging } from "@/lib/request-logging";
 import { buildWebhookRequestPreview, deliverWebhookWithDetails } from "@/lib/webhook-deliver";
 import { buildTestWebhookPayload } from "@/lib/webhook-test";
 import { validateWebhookUrlAtDelivery } from "@/lib/webhook-url-guard";
@@ -39,14 +41,16 @@ async function getOwnedWebhook(request: Request, id: string) {
   const webhook = await prisma.webhook.findFirst({
     where: { id, userId: auth.userId },
   });
-  if (!webhook) return { error: notFoundError("Webhook not found") };
+  if (!webhook) return { error: notFoundError("Webhook") };
   return { webhook };
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export const GET = withMetrics(
+  "GET /api/webhooks/[id]/test",
+  withRequestLogging(async function GET(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> },
+  ) {
   try {
     const { id } = await params;
     const owned = await getOwnedWebhook(request, id);
@@ -77,12 +81,15 @@ export async function GET(
   } catch (err) {
     return handleApiError(err, "GET /api/webhooks/[id]/test");
   }
-}
+  }),
+);
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export const POST = withMetrics(
+  "POST /api/webhooks/[id]/test",
+  withRequestLogging(async function POST(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> },
+  ) {
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -168,4 +175,5 @@ export async function POST(
   } catch (err) {
     return handleApiError(err, "POST /api/webhooks/[id]/test");
   }
-}
+  }),
+);

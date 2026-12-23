@@ -9,7 +9,9 @@ import {
 } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { withRequestLogging } from "@/lib/request-logging";
 import { bulkRequeueDlqDeliveries } from "@/lib/webhook-deliver";
 
 export interface RequeueRequestBody {
@@ -26,10 +28,12 @@ export interface RequeueRequestBody {
  * Resets attempt count to 0 and updates status to PENDING.
  * Protected by session authorization and CSRF check.
  */
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export const POST = withMetrics(
+  "POST /api/webhooks/[id]/deliveries/requeue",
+  withRequestLogging(async function POST(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> },
+  ) {
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -68,4 +72,5 @@ export async function POST(
   } catch (err) {
     return handleApiError(err, "POST /api/webhooks/[id]/deliveries/requeue");
   }
-}
+  }),
+);

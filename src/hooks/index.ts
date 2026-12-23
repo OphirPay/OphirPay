@@ -15,6 +15,7 @@ export { useWallet,MultiWalletProvider as WalletProvider } from "./useMultiWalle
 export { useNetworkChange, useNetworkPoller } from "./useNetworkChange";
 export { useNotifications } from "./useNotifications";
 export { useOnClickOutside } from "./useOnClickOutside";
+export { usePageVisible } from "./usePageVisible";
 export { usePagination } from "./usePagination";
 export { usePrevious } from "./usePrevious";
 export { useXlmPrice } from "./usePrice";

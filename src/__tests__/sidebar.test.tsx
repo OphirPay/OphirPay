@@ -42,6 +42,27 @@ describe("Sidebar", () => {
     expect(screen.getByRole("complementary", { name: "Mobile sidebar" })).toHaveAttribute("inert");
   });
 
+  it("links to the receive page and the API docs", () => {
+    render(<Sidebar />);
+
+    for (const [name, href] of [
+      ["Receive", "/receive"],
+      ["API Docs", "/docs/api"],
+    ]) {
+      const links = screen.getAllByRole("link", { name });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link).toHaveAttribute("href", href);
+    }
+  });
+
+  it("marks the receive link as active on /receive", () => {
+    pathname.value = "/receive";
+    render(<Sidebar />);
+
+    const link = screen.getAllByRole("link", { name: "Receive" })[0];
+    expect(link.className).toContain("text-ophir-700");
+  });
+
   it("exposes the mobile navigation state on its menu button", () => {
     render(<Sidebar />);
     const toggle = screen.getByRole("button", { name: "Toggle menu" });
@@ -51,5 +72,19 @@ describe("Sidebar", () => {
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("ignores non-decimal and non-numeric keyboard shortcuts", () => {
+    render(<Sidebar />);
+
+    for (const key of ["0x2", "not-a-number"]) {
+      const event = new KeyboardEvent("keydown", {
+        key,
+        ctrlKey: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
   });
 });

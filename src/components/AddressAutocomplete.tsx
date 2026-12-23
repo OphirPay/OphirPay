@@ -4,7 +4,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useToast } from "@/components/ui/Toast";
-import { saveAddress,searchAddressBook } from "@/lib/address-book";
+import {
+  ADDRESS_BOOK_STORAGE_KEY,
+  saveAddress,
+  searchAddressBook,
+} from "@/lib/address-book";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { cn,shortenAddress } from "@/lib/utils";
 
@@ -46,6 +50,7 @@ export function AddressAutocomplete({
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
   const [justSaved, setJustSaved] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
@@ -55,7 +60,8 @@ export function AddressAutocomplete({
   const matches = useMemo(() => {
     if (!query) return [];
     return searchAddressBook(query);
-  }, [query]);
+    // refreshTick forces recomputation when another tab updates the address book
+  }, [query, refreshTick]);
 
   const canSave = useMemo(() => {
     if (justSaved) return false;
@@ -93,20 +99,48 @@ export function AddressAutocomplete({
     if (!showDropdown) setHighlighted(-1);
   }, [showDropdown]);
 
+  // Refresh matches when another tab modifies the address book
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === ADDRESS_BOOK_STORAGE_KEY) {
+        setRefreshTick((t) => t + 1);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const selectEntry = (publicKey: string) => {
     onChange(publicKey);
     // Bump lastUsed for the recent-addresses ordering
     const entry = matches.find((m) => m.publicKey === publicKey);
-    if (entry) saveAddress(entry);
+    if (entry) {
+      try {
+        saveAddress(entry);
+      } catch {
+        toast.error(
+          "Could not update address book",
+          "Browser storage is unavailable or full."
+        );
+      }
+    }
     setOpen(false);
     inputRef.current?.focus();
   };
 
   const handleSave = () => {
-    saveAddress({
-      publicKey: query,
-      label: shortenAddress(query),
-    });
+    try {
+      saveAddress({
+        publicKey: query,
+        label: shortenAddress(query),
+      });
+    } catch {
+      toast.error(
+        "Could not save address",
+        "Browser storage is unavailable or full."
+      );
+      return;
+    }
     setJustSaved(true);
     setOpen(false);
     toast.success("Saved to address book", shortenAddress(query));

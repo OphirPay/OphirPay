@@ -9,12 +9,14 @@ import {
 import { verifyCsrf } from "@/lib/csrf";
 import { ERROR_CODES } from "@/lib/error-codes";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
 import {
   executeDueScheduledPayments,
   getScheduledSourcePublicKey,
   SCHEDULED_SOURCE_SECRET_ENV,
 } from "@/lib/scheduled-payments";
+import { requireFeature } from "@/lib/feature-gate";
 
 /**
  * Cron endpoint — executes due scheduled payments.
@@ -40,6 +42,9 @@ function isAuthorizedCron(request: Request): boolean {
 }
 
 async function runCron(request: Request) {
+  const featureOff = requireFeature("RECURRING_PAYMENTS");
+  if (featureOff) return featureOff;
+
   try {
     // POST is the manual trigger; GET is the Vercel Cron invocation. CSRF
     // is enforced for POST only (Bearer / x-cron-secret callers bypass
@@ -75,5 +80,5 @@ async function runCron(request: Request) {
   }
 }
 
-export const GET = withRequestLogging(runCron);
-export const POST = withRequestLogging(runCron);
+export const GET = withMetrics("GET /api/scheduled/run", withRequestLogging(runCron));
+export const POST = withMetrics("POST /api/scheduled/run", withRequestLogging(runCron));

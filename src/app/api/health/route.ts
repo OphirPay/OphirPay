@@ -2,6 +2,7 @@
 import { serverError,successResponse } from "@/lib/api-response";
 import { getAppVersionInfo } from "@/lib/app-version";
 import { OPHIRPAY_CONTRACT_ID } from "@/lib/contracts";
+import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { getRedisRestConfig } from "@/lib/rate-limit";
@@ -12,7 +13,8 @@ import {
   isRpcFailoverDegraded,
   RPC_FAILOVER_DEGRADED_AFTER_MS,
 } from "@/lib/rpc-failover";
-import { HORIZON_URL,SOROBAN_RPC_URL, STELLAR_NETWORK } from "@/lib/stellar";
+import { HORIZON_URL, STELLAR_NETWORK } from "@/lib/stellar";
+import { getWorkingRpcServer } from "@/lib/stellar-rpc";
 
 // ── Check helpers ──────────────────────────────────────────────
 
@@ -115,8 +117,12 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
     // only the Soroban RPC reachability and the in-process failover snapshot
     // are needed to tell the user which provider is active and how slow it is.
     if (new URL(request.url).searchParams.get("probe") === "rpc") {
+      // Probe the endpoint Soroban calls are actually using (issue #2307):
+      // getWorkingRpcServer() shares the failover state with getSorobanServer()
+      // and the SSE event source, so this probe reflects real call traffic.
+      const working = getWorkingRpcServer();
       const rpc = await pingJsonRpc(
-        SOROBAN_RPC_URL,
+        working.url,
         { jsonrpc: "2.0", id: 1, method: "getHealth" },
         5000
       );
@@ -131,7 +137,7 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
           services: {
             stellar: {
               network: STELLAR_NETWORK,
-              rpcUrl: SOROBAN_RPC_URL,
+              rpcUrl: working.url,
               rpc: { status: rpcStatus, latencyMs: rpc?.latencyMs ?? null },
             },
           },
@@ -168,15 +174,20 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
       await prisma.$queryRaw`SELECT 1`;
       dbLatency = Date.now() - start;
     } catch (err) {
-      console.error("[HealthCheck] Database connection failed:", err);
+      logger.error("[HealthCheck] Database connection failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
       dbStatus = "error";
     }
 
     // Optional check: Soroban RPC reachability
+    // Probe the endpoint that Soroban calls actually use (issue #2307) so the
+    // reported rpcUrl matches the failover state below.
+    const workingRpc = getWorkingRpcServer();
     let rpcStatus: CheckStatus = "unchecked";
     let rpcLatency: number | null = null;
     const rpc = await pingJsonRpc(
-      SOROBAN_RPC_URL,
+      workingRpc.url,
       { jsonrpc: "2.0", id: 1, method: "getHealth" },
       5000
     );
@@ -286,7 +297,7 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
           redis: { status: redisStatus, latencyMs: redisLatency },
           stellar: {
             network: STELLAR_NETWORK,
-            rpcUrl: SOROBAN_RPC_URL,
+            rpcUrl: workingRpc.url,
             horizonUrl: HORIZON_URL,
             rpc: { status: rpcStatus, latencyMs: rpcLatency },
             horizon: {

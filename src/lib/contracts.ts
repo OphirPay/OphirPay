@@ -9,6 +9,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 
+import { decodeContractError } from "@/lib/contract-errors";
 import { getHorizonServer, getSorobanServer, NETWORK_PASSPHRASE } from "@/lib/stellar";
 import { isTimeoutError } from "@/lib/timeout";
 
@@ -72,16 +73,19 @@ export enum ContractErrorType {
   NETWORK = "NETWORK",
   /** Contract execution errors (HostError, SCError, panic, bad args) */
   CONTRACT = "CONTRACT",
-  /** User declined the Freighter signature prompt */
+  /** User declined the wallet signature prompt */
   USER_REJECTION = "USER_REJECTION",
 }
 
 export class ContractError extends Error {
   type: ContractErrorType;
-  constructor(message: string, type: ContractErrorType) {
+  /** Original error text, kept for logs and the details view. */
+  raw?: string;
+  constructor(message: string, type: ContractErrorType, raw?: string) {
     super(message);
     this.name = "ContractError";
     this.type = type;
+    this.raw = raw;
   }
 }
 
@@ -102,7 +106,7 @@ export function classifyContractError(err: unknown): ContractError {
     msg.includes("denied")
   ) {
     return new ContractError(
-      "User rejected the transaction in Freighter wallet.",
+      "You rejected the transaction in your wallet.",
       ContractErrorType.USER_REJECTION
     );
   }
@@ -112,9 +116,12 @@ export function classifyContractError(err: unknown): ContractError {
     msg.includes("panic") ||
     msg.includes("SCError")
   ) {
+    // decodeContractError hands the input back when the code is unknown.
+    const decoded = decodeContractError(msg);
     return new ContractError(
-      `Smart contract execution failed: ${msg}`,
-      ContractErrorType.CONTRACT
+      decoded !== msg ? decoded : `Smart contract execution failed: ${msg}`,
+      ContractErrorType.CONTRACT,
+      msg
     );
   }
   if (

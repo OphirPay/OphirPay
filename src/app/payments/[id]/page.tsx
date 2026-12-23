@@ -12,10 +12,12 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { CopyButton } from "@/components/ui/CopyButton";
 import { useApiQuery } from "@/hooks/useApiQuery";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import {
   fetchOnChainPayment,
   type OnChainPayment,
 } from "@/lib/contracts";
+import { detailTitle } from "@/lib/page-titles";
 import {
   derivePaymentLifecycle,
   type LifecycleInput,
@@ -89,6 +91,7 @@ function DetailRow({
 export default function PaymentDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id ?? "";
+  usePageTitle(detailTitle("Payment", id));
   const numericId = /^\d+$/.test(id) ? Number(id) : NaN;
   // On-chain IDs are u64 — beyond Number.MAX_SAFE_INTEGER the Number
   // conversion loses precision and could look up the wrong record. Reject
@@ -181,7 +184,7 @@ export default function PaymentDetailPage() {
           <p className="text-sm text-red-600 dark:text-red-400">
             Failed to load this payment. The on-chain record could not be read.
           </p>
-          <button
+          <button type="button"
             onClick={() => onChainQuery.refetch()}
             className="mt-4 px-4 py-2 rounded-lg bg-ophir-600 text-white text-sm font-medium hover:bg-ophir-700 transition-colors"
           >

@@ -60,8 +60,15 @@ export function useNotifications() {
   const addNotification = useCallback((raw: RawPaymentEventPayload) => {
     const normalized = normalizePaymentEvent(raw);
     updateNotifications((prev) => {
-      // Deduplicate by ID or txHash
-      if (prev.some((n) => n.id === normalized.id || (n.txHash && normalized.txHash && n.txHash === normalized.txHash))) {
+      // One payment can emit several lifecycle events (submitted -> completed or
+      // failed) that share a paymentId/txHash. Dedupe on the event identity and
+      // type so repeated deliveries of the same event collapse while later
+      // transitions for the same payment stay visible.
+      if (
+        prev.some(
+          (n) => n.id === normalized.id && n.type === normalized.type
+        )
+      ) {
         return prev;
       }
       return [normalized, ...prev].slice(0, 50);

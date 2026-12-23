@@ -6,6 +6,7 @@ import { getAuthContext } from "@/lib/auth-session";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
 import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
+import { validateIdParam } from "@/lib/validation";
 
 /**
  * GET /api/streams/[id] — single stream lookup
@@ -23,12 +24,11 @@ export const GET = withMetrics("GET /api/streams/[id]", withRequestLogging(async
       );
     }
 
-    const { id } = await params;
-    const streamId = parseInt(id, 10);
-
-    if (isNaN(streamId)) {
-      return notFoundError("Invalid stream ID");
+    const parsed = validateIdParam(params, "numeric");
+    if (!parsed.ok) {
+      return parsed.response;
     }
+    const streamId = parsed.id;
 
     const result = await simulateContractCall(
       DEFAULT_CONTRACT_ID,
@@ -38,7 +38,7 @@ export const GET = withMetrics("GET /api/streams/[id]", withRequestLogging(async
     );
 
     if (result.status === "SIMULATION_FAILED" || !result.returnValue) {
-      return notFoundError(`Stream ${id} not found`);
+      return notFoundError("Stream");
     }
 
     return successResponse(result.returnValue);

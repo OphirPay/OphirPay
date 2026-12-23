@@ -68,6 +68,45 @@ export function generateNonce(): string {
 }
 
 /**
+ * Extract the `https:` origin of a configured URL, or `null` when the value is
+ * missing, malformed, or not served over HTTPS.
+ */
+function toHttpsOrigin(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Origins of operator-configured RPC / Horizon endpoints (including fallbacks)
+ * that must be reachable from the browser. Only `https:` origins are kept so a
+ * misconfigured value can never widen the policy to `http:` or `data:`.
+ */
+export function getConfiguredConnectOrigins(
+  env: Record<string, string | undefined> = process.env
+): string[] {
+  const candidates = [
+    env.NEXT_PUBLIC_STELLAR_RPC_URL,
+    env.NEXT_PUBLIC_STELLAR_RPC_FALLBACK_URLS,
+    env.NEXT_PUBLIC_STELLAR_HORIZON_URL,
+    env.NEXT_PUBLIC_STELLAR_HORIZON_FALLBACK_URLS,
+  ];
+  const origins = new Set<string>();
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    for (const part of candidate.split(",")) {
+      const origin = toHttpsOrigin(part);
+      if (origin) origins.add(origin);
+    }
+  }
+  return [...origins];
+}
+
+/**
  * Content-Security-Policy for HTML pages.
  *
  * `script-src` is assembled per request from `nonce` plus the environment
@@ -85,11 +124,16 @@ export function buildCsp(
   // Slot the nonce directly after 'self' so the directive always reads
   // `'self' 'nonce-…' 'strict-dynamic' …`.
   const scriptSrc = [template[0], `'nonce-${nonce}'`, ...template.slice(1)];
+  const staticConnectSrc: readonly string[] = CSP_POLICY.connectSrc;
+  const connectSrc = [
+    ...staticConnectSrc,
+    ...getConfiguredConnectOrigins().filter((origin) => !staticConnectSrc.includes(origin)),
+  ];
   const directives: Array<[string, readonly string[]]> = [
     ["default-src", CSP_POLICY.defaultSrc],
     ["script-src", scriptSrc],
     ["style-src", CSP_POLICY.styleSrc],
-    ["connect-src", CSP_POLICY.connectSrc],
+    ["connect-src", connectSrc],
     ["img-src", CSP_POLICY.imgSrc],
     ["font-src", CSP_POLICY.fontSrc],
     ["frame-src", CSP_POLICY.frameSrc],

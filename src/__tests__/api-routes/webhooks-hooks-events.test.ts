@@ -3,20 +3,30 @@
 import { beforeEach,describe, expect, it, vi } from "vitest";
 
 // Mock dependencies
-vi.mock("@/lib/prisma", () => ({
-  default: {
-    webhook: {
-      findMany: vi.fn(),
-      create: vi.fn(),
-      deleteMany: vi.fn(),
+vi.mock("@/lib/prisma", () => {
+  const webhook = {
+    findMany: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn().mockResolvedValue(0),
+    deleteMany: vi.fn(),
+  };
+  const notificationHook = {
+    findMany: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn().mockResolvedValue(0),
+    updateMany: vi.fn(),
+  };
+  return {
+    default: {
+      webhook,
+      notificationHook,
+      $transaction: vi.fn(
+        async (callback: (tx: { webhook: typeof webhook; notificationHook: typeof notificationHook }) => Promise<unknown>) =>
+          callback({ webhook, notificationHook })
+      ),
     },
-    notificationHook: {
-      findMany: vi.fn(),
-      create: vi.fn(),
-      updateMany: vi.fn(),
-    },
-  },
-}));
+  };
+});
 
 vi.mock("@/lib/auth-session", () => ({
   getAuthContext: vi.fn(),
@@ -46,6 +56,28 @@ import * as contracts from "@/lib/contracts";
 import * as csrf from "@/lib/csrf";
 import { HOOK_PAGE_LIMIT } from "@/lib/hooks-pagination";
 import prisma from "@/lib/prisma";
+import { MAX_HOOKS_PER_USER, MAX_WEBHOOKS_PER_USER } from "@/lib/rate-limit";
+
+function webhookPostRequest() {
+  return new Request("http://localhost/api/webhooks", {
+    method: "POST",
+    body: JSON.stringify({
+      url: "https://example.com/webhook",
+      events: ["payment.created"],
+    }),
+  });
+}
+
+function hookPostRequest() {
+  return new Request("http://localhost/api/hooks", {
+    method: "POST",
+    body: JSON.stringify({
+      eventType: "payment.created",
+      webhookUrl: "https://example.com/hook",
+      onChainId: 10,
+    }),
+  });
+}
 
 const MOCK_AUTH = {
   userId: "user_123",
@@ -56,6 +88,18 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(csrf.verifyCsrf).mockReturnValue(null);
+    vi.mocked(prisma.webhook.count).mockResolvedValue(0);
+    vi.mocked(prisma.notificationHook.count).mockResolvedValue(0);
+    vi.mocked(prisma.$transaction).mockImplementation((async (
+      callback: (tx: {
+        webhook: typeof prisma.webhook;
+        notificationHook: typeof prisma.notificationHook;
+      }) => Promise<unknown>
+    ) =>
+      callback({
+        webhook: prisma.webhook,
+        notificationHook: prisma.notificationHook,
+      })) as unknown as typeof prisma.$transaction);
   });
 
   describe("/api/webhooks", () => {
@@ -152,6 +196,99 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const data = await res.json();
       expect(data.data.id).toBe("wh_new");
       expect(data.data.secret).toBeDefined();
+    });
+
+    it("POST returns 409 when the account is at the webhook cap", async () => {
+      vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.webhook.count).mockResolvedValueOnce(MAX_WEBHOOKS_PER_USER);
+
+      const res = await postWebhooks(webhookPostRequest());
+      expect(res.status).toBe(409);
+      const data = await res.json();
+      expect(data.error.code).toBe("CONFLICT");
+      expect(data.error.message).toContain(String(MAX_WEBHOOKS_PER_USER));
+      expect(prisma.webhook.create).not.toHaveBeenCalled();
+    });
+
+    it("POST retries a serialization failure and re-counts before inserting", async () => {
+      vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.webhook.create).mockResolvedValueOnce({
+        id: "wh_retry",
+        url: "https://example.com/webhook",
+        events: '["payment.created"]',
+        isActive: true,
+        secret: "s",
+        userId: MOCK_AUTH.userId,
+      } as never);
+      let attempts = 0;
+      let countCalls = 0;
+      const txMock = prisma.$transaction as unknown as {
+        mockImplementation: (fn: (callback: (tx: unknown) => Promise<unknown>) => Promise<unknown>) => void;
+      };
+      txMock.mockImplementation(async (callback) => {
+        attempts += 1;
+        return callback({
+          webhook: {
+            count: async () => {
+              countCalls += 1;
+              if (attempts === 1) {
+                throw Object.assign(new Error("serialization failure"), { code: "P2034" });
+              }
+              return 0;
+            },
+            create: prisma.webhook.create,
+          },
+        });
+      });
+
+      const res = await postWebhooks(webhookPostRequest());
+      expect(res.status).toBe(201);
+      expect(attempts).toBe(2);
+      expect(countCalls).toBe(2);
+      expect(prisma.webhook.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("POST enforces the cap when two creates run concurrently", async () => {
+      vi.mocked(authSession.getAuthContext).mockResolvedValue(MOCK_AUTH);
+      let stored = MAX_WEBHOOKS_PER_USER - 1;
+      vi.mocked(prisma.webhook.create).mockResolvedValue({
+        id: "wh_parallel",
+        url: "https://example.com/webhook",
+        events: '["payment.created"]',
+        isActive: true,
+        secret: "s",
+        userId: MOCK_AUTH.userId,
+      } as never);
+
+      // Serialize the mocked transactions, mirroring Serializable isolation.
+      let queue: Promise<unknown> = Promise.resolve();
+      const txMock = prisma.$transaction as unknown as {
+        mockImplementation: (fn: (callback: (tx: unknown) => Promise<unknown>) => Promise<unknown>) => void;
+      };
+      txMock.mockImplementation((callback) => {
+        const run = queue.then(async () =>
+          callback({
+            webhook: {
+              count: async () => stored,
+              create: async (args: unknown) => {
+                stored += 1;
+                return (prisma.webhook.create as unknown as (a: unknown) => Promise<unknown>)(args);
+              },
+            },
+          })
+        );
+        queue = run.catch(() => undefined);
+        return run;
+      });
+
+      const [first, second] = await Promise.all([
+        postWebhooks(webhookPostRequest()),
+        postWebhooks(webhookPostRequest()),
+      ]);
+      const statuses = [first.status, second.status].sort();
+      expect(statuses).toEqual([201, 409]);
+      expect(stored).toBe(MAX_WEBHOOKS_PER_USER);
+      expect(prisma.webhook.create).toHaveBeenCalledTimes(1);
     });
 
     it("DELETE returns 403 on CSRF failure", async () => {
@@ -306,6 +443,61 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       expect(res.status).toBe(201);
       const data = await res.json();
       expect(data.data.id).toBe("hk_new");
+    });
+
+    it("POST returns 409 when the account is at the hook cap", async () => {
+      vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.notificationHook.count).mockResolvedValueOnce(MAX_HOOKS_PER_USER);
+
+      const res = await postHooks(hookPostRequest());
+      expect(res.status).toBe(409);
+      const data = await res.json();
+      expect(data.error.code).toBe("CONFLICT");
+      expect(data.error.message).toContain(String(MAX_HOOKS_PER_USER));
+      expect(prisma.notificationHook.create).not.toHaveBeenCalled();
+    });
+
+    it("POST enforces the hook cap when two creates run concurrently", async () => {
+      vi.mocked(authSession.getAuthContext).mockResolvedValue(MOCK_AUTH);
+      let stored = MAX_HOOKS_PER_USER - 1;
+      vi.mocked(prisma.notificationHook.create).mockResolvedValue({
+        id: "hk_parallel",
+        eventType: "payment.created",
+        webhookUrl: "https://example.com/hook",
+        onChainId: 10,
+        userId: MOCK_AUTH.userId,
+      } as never);
+
+      let queue: Promise<unknown> = Promise.resolve();
+      const txMock = prisma.$transaction as unknown as {
+        mockImplementation: (fn: (callback: (tx: unknown) => Promise<unknown>) => Promise<unknown>) => void;
+      };
+      txMock.mockImplementation((callback) => {
+        const run = queue.then(async () =>
+          callback({
+            notificationHook: {
+              count: async () => stored,
+              create: async (args: unknown) => {
+                stored += 1;
+                return (
+                  prisma.notificationHook.create as unknown as (a: unknown) => Promise<unknown>
+                )(args);
+              },
+            },
+          })
+        );
+        queue = run.catch(() => undefined);
+        return run;
+      });
+
+      const [first, second] = await Promise.all([
+        postHooks(hookPostRequest()),
+        postHooks(hookPostRequest()),
+      ]);
+      const statuses = [first.status, second.status].sort();
+      expect(statuses).toEqual([201, 409]);
+      expect(stored).toBe(MAX_HOOKS_PER_USER);
+      expect(prisma.notificationHook.create).toHaveBeenCalledTimes(1);
     });
   });
 

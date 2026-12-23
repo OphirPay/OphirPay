@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,8 +12,10 @@ import { CopyButton } from "@/components/ui/CopyButton";
 import { Input } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import {
   type AddressEntry,
+  AddressBookStorageError,
   getAddressBook,
   importAddressBookCsv,
   removeAddress,
@@ -21,6 +23,7 @@ import {
   searchAddressBook,
 } from "@/lib/address-book";
 import { exportToCsv } from "@/lib/csv";
+import { PAGE_TITLES } from "@/lib/page-titles";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { shortenAddress, timeAgo } from "@/lib/utils";
 
@@ -31,6 +34,8 @@ interface ContactForm {
 }
 
 const EMPTY_FORM: ContactForm = { label: "", publicKey: "", memo: "" };
+
+const ADDRESS_BOOK_STORAGE_KEY = "ophirpay:address-book";
 
 function validateForm(form: ContactForm): string | null {
   const label = form.label.trim();
@@ -47,6 +52,7 @@ function validateForm(form: ContactForm): string | null {
 }
 
 export default function AddressBookPage() {
+  usePageTitle(PAGE_TITLES.ADDRESS_BOOK);
   const toast = useToast();
   const [contacts, setContacts] = useState<AddressEntry[]>(() => getAddressBook());
   const [search, setSearch] = useState("");
@@ -65,7 +71,17 @@ export default function AddressBookPage() {
     return search.trim() ? searchAddressBook(search.trim()) : contacts;
   }, [contacts, search]);
 
-  const refresh = () => setContacts(getAddressBook());
+  const refresh = useCallback(() => setContacts(getAddressBook()), []);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === ADDRESS_BOOK_STORAGE_KEY) {
+        refresh();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [refresh]);
 
   const openAdd = () => {
     setEditingOriginalKey(null);
@@ -102,13 +118,24 @@ export default function AddressBookPage() {
     const publicKey = editing.publicKey.trim();
     const memo = editing.memo.trim() || undefined;
 
-    // The address is the identity — if it changed, drop the old entry first
-    // so we don't end up with duplicates.
-    if (editingOriginalKey && editingOriginalKey !== publicKey) {
-      removeAddress(editingOriginalKey);
+    try {
+      // The address is the identity — if it changed, drop the old entry first
+      // so we don't end up with duplicates.
+      if (editingOriginalKey && editingOriginalKey !== publicKey) {
+        removeAddress(editingOriginalKey);
+      }
+
+      saveAddress({ publicKey, label, memo });
+    } catch (error) {
+      const message =
+        error instanceof AddressBookStorageError
+          ? error.message
+          : "Could not save contact to browser storage.";
+      setFormError(message);
+      toast.error("Could not save contact", message);
+      return;
     }
 
-    saveAddress({ publicKey, label, memo });
     refresh();
     closeEditor();
     toast.success(
@@ -119,7 +146,16 @@ export default function AddressBookPage() {
 
   const handleDelete = () => {
     if (!deleting) return;
-    removeAddress(deleting.publicKey);
+    try {
+      removeAddress(deleting.publicKey);
+    } catch (error) {
+      const message =
+        error instanceof AddressBookStorageError
+          ? error.message
+          : "Could not delete contact from browser storage.";
+      toast.error("Could not delete contact", message);
+      return;
+    }
     refresh();
     setDeleting(null);
     toast.success("Contact deleted", deleting.label);
@@ -127,16 +163,25 @@ export default function AddressBookPage() {
 
   const handleImport = async (file?: File) => {
     if (!file) return;
-    const result = importAddressBookCsv(await file.text());
-    setImportReport(result);
-    refresh();
-    if (result.added || result.updated) {
-      toast.success(
-        "Address book imported",
-        `${result.added} added, ${result.updated} updated`
-      );
+    try {
+      const result = importAddressBookCsv(await file.text());
+      setImportReport(result);
+      refresh();
+      if (result.added || result.updated) {
+        toast.success(
+          "Address book imported",
+          `${result.added} added, ${result.updated} updated`
+        );
+      }
+    } catch (error) {
+      const message =
+        error instanceof AddressBookStorageError
+          ? error.message
+          : "Could not import address book into browser storage.";
+      toast.error("Import failed", message);
+    } finally {
+      if (importInputRef.current) importInputRef.current.value = "";
     }
-    if (importInputRef.current) importInputRef.current.value = "";
   };
 
   const handleExport = () => {

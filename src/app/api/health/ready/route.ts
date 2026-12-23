@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { successResponse } from "@/lib/api-response";
+import { logger } from "@/lib/logger";
 import prisma from "@/lib/prisma";
 
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
       { timestamp: new Date().toISOString() }
     );
   } catch (error) {
-    console.error("[HealthCheck] Readiness database connection failed:", error);
+    logger.error("[HealthCheck] Readiness database connection failed", { error: error instanceof Error ? error.message : String(error) });
     return successResponse(
       {
         status: "error",

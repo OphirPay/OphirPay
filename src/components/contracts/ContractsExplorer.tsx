@@ -75,6 +75,7 @@ function ContractEventLogs({ contractId }: { contractId: string }) {
       <div role="status" className="sr-only">{loading ? "Loading contract event logs" : ""}</div>
       <div className="min-h-44">
       <table className="w-full table-fixed text-left text-sm leading-4" aria-busy={loading}>
+        <caption className="sr-only">Contract event logs</caption>
         <thead><tr><th scope="col">Ledger</th><th scope="col">Type</th><th scope="col">Event ID</th></tr></thead>
         <tbody>
           {loading && Array.from({ length: 5 }, (_, index) => (
@@ -261,7 +262,7 @@ export function ContractsExplorer() {
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Contract Function</label>
         <div className="grid grid-cols-3 gap-2">
           {FUNCTIONS.map((fn) => (
-            <button
+            <button type="button"
               key={fn.name}
               onClick={() => setFunctionName(fn.name)}
               className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
@@ -276,14 +277,14 @@ export function ContractsExplorer() {
         </div>
 
         <div className="flex gap-3">
-          <button
+          <button type="button"
             onClick={handleSimulate}
             disabled={isLoading}
             className="flex-1 py-2.5 rounded-lg border border-gray-200 text-gray-700 dark:text-gray-300 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 transition-colors"
           >
             {isLoading ? "Simulating..." : `Simulate ${functionName}()`}
           </button>
-          <button
+          <button type="button"
             onClick={handleInvoke}
             disabled={isLoading}
             title={selectedFn.readOnly ? "Read-only functions can be queried via Simulate without signing a transaction" : "Sign and submit a transaction to the Stellar network"}

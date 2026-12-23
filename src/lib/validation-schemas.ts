@@ -415,6 +415,39 @@ export const createRefundRecordSchema = requestRefundSchema.extend({
   onChainId: z.number().int().positive().optional(),
 });
 
+/**
+ * Refund status transition rules (issue #2324).
+ *
+ * `REQUESTED` is the initial state and is never a valid PATCH target. The only
+ * legal transitions are:
+ *
+ *   REQUESTED → APPROVED | REJECTED
+ *   APPROVED  → PROCESSED
+ *
+ * `PROCESSED` and `REJECTED` are final states. `resolvedAt` is set only when
+ * moving into `REJECTED` or `PROCESSED`.
+ */
+export const REFUND_TRANSITIONS = {
+  REQUESTED: ["APPROVED", "REJECTED"],
+  APPROVED: ["PROCESSED"],
+  PROCESSED: [],
+  REJECTED: [],
+} as const;
+
+export type RefundStatus = keyof typeof REFUND_TRANSITIONS;
+export type RefundTargetStatus = "APPROVED" | "PROCESSED" | "REJECTED";
+
+/** Statuses that resolve a refund and therefore stamp `resolvedAt`. */
+export const REFUND_RESOLVED_STATUSES: readonly RefundTargetStatus[] = [
+  "PROCESSED",
+  "REJECTED",
+];
+
+/** Returns the statuses a refund in `from` may legally transition to. */
+export function allowedRefundTransitions(from: RefundStatus): readonly RefundTargetStatus[] {
+  return REFUND_TRANSITIONS[from];
+}
+
 export const updateRefundStatusSchema = z.object({
   status: z.enum(["APPROVED", "PROCESSED", "REJECTED"]),
 });

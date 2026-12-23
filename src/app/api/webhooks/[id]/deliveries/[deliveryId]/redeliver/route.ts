@@ -9,7 +9,9 @@ import {
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
+import { withRequestLogging } from "@/lib/request-logging";
 import {
   deliverWebhook,
   persistDeliveryResult,
@@ -22,10 +24,12 @@ import {
  * Re-sends the stored payload from the original event associated with a
  * prior delivery. Records a new delivery row for dashboard visibility.
  */
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string; deliveryId: string }> },
-) {
+export const POST = withMetrics(
+  "POST /api/webhooks/[id]/deliveries/[deliveryId]/redeliver",
+  withRequestLogging(async function POST(
+    request: Request,
+    { params }: { params: Promise<{ id: string; deliveryId: string }> },
+  ) {
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -76,4 +80,5 @@ export async function POST(
   } catch (err) {
     return handleApiError(err, "POST /api/webhooks/[id]/deliveries/[deliveryId]/redeliver");
   }
-}
+  }),
+);

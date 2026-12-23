@@ -18,8 +18,10 @@ import {
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
+import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { consumeApiKeyMutationQuota } from "@/lib/rate-limit";
+import { withRequestLogging } from "@/lib/request-logging";
 
 const ROTATION_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -29,10 +31,12 @@ const ROTATION_GRACE_MS = 24 * 60 * 60 * 1000;
  * Atomically issues a replacement key and gives the previous key a 24-hour
  * overlap so consumers can deploy without an authentication outage.
  */
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+export const POST = withMetrics(
+  "POST /api/keys/[id]/rotate",
+  withRequestLogging(async function POST(
+    request: Request,
+    { params }: { params: Promise<{ id: string }> },
+  ) {
   try {
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
@@ -159,4 +163,4 @@ export async function POST(
   } catch (err) {
     return handleApiError(err, "POST /api/keys/[id]/rotate");
   }
-}
+}));

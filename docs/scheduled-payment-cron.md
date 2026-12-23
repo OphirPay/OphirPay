@@ -119,6 +119,16 @@ curl -sS -H "Authorization: Bearer $CRON_SECRET" \
   https://<your-deployment>/api/cron | jq
 ```
 
+### `POST /api/jobs/process-due-recurring`
+
+Processes due recurring payment schedules on the same 5-minute GitHub Actions
+cron cadence (`.github/workflows/scheduled-payments-cron.yml`).
+
+- **Authentication:** `CRON_SECRET` via `Authorization: Bearer <secret>` or
+  `x-cron-secret` (`503` if unset, `401` if missing/wrong).
+- **Body:** Optional `{ "limit": <1..100> }` (capped at `MAX_RECURRING_SWEEP = 100`;
+  omitting `limit` uses the scheduler default).
+
 ## Configuration
 
 | Env var                            | Purpose                                                                                                                                                                                                                                                                                       |

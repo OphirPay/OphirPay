@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import { CronRunStatus } from "@prisma/client";
+
 import {
   errorResponse,
   handleApiError,
@@ -11,6 +13,8 @@ import { cleanupExpiredIdempotencyKeys } from "@/lib/db/cleanup";
 import { ERROR_CODES } from "@/lib/error-codes";
 import { logger } from "@/lib/logger";
 import { incApiKeyLogsPruned,incCronLogsPruned } from "@/lib/metrics-counters";
+import { withMetrics } from "@/lib/metrics-middleware";
+import { type PaymentSyncRunSummary, runPaymentStatusSync } from "@/lib/payment-sync";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import {
@@ -219,6 +223,8 @@ interface RunSummary {
   results: ExecutionResult[];
   /** Webhook retries drained by the same run. */
   webhookRetries: WebhookRetryQueueSummary;
+  /** Reconciliation of SUBMITTED payments against Horizon (issue #2244). */
+  paymentSync?: PaymentSyncRunSummary;
   /** Number of expired cron logs pruned during this run (issue #1420). */
   prunedLogs?: number;
   /** Number of expired API key request logs pruned during this run (issue #1830). */
@@ -443,6 +449,17 @@ async function runScheduledPayments(request: Request) {
       }
     }
 
+    // Fallback for payments the Horizon stream missed (issue #2244). Isolated
+    // like the webhook queue: a failing sync must not fail the run. Set
+    // PAYMENT_SYNC_ENABLED=false to switch it off.
+    if (process.env.PAYMENT_SYNC_ENABLED !== "false") {
+      try {
+        summary.paymentSync = await runPaymentStatusSync("cron");
+      } catch (syncErr) {
+        logger.warn("Payment status sync failed", { error: syncErr, runId });
+      }
+    }
+
     // 1. Record execution cycle in database (issue #1420)
     try {
       await prisma.cronExecutionLog.create({
@@ -455,10 +472,10 @@ async function runScheduledPayments(request: Request) {
           skipped: summary.skipped,
           status:
             summary.failed > 0 && summary.executed > 0
-              ? "PARTIAL"
+              ? CronRunStatus.PARTIAL
               : summary.failed > 0
-              ? "FAILED"
-              : "SUCCESS",
+              ? CronRunStatus.FAILED
+              : CronRunStatus.SUCCESS,
           completedAt: new Date(),
         },
       });
@@ -505,6 +522,7 @@ async function runScheduledPayments(request: Request) {
       prunedLogs: summary.prunedLogs,
       prunedApiKeyLogs: summary.prunedApiKeyLogs,
       prunedIdempotencyKeys: summary.prunedIdempotencyKeys,
+      paymentSyncRunId: summary.paymentSync?.id,
     });
 
     return successResponse(summary);
@@ -514,11 +532,17 @@ async function runScheduledPayments(request: Request) {
 }
 
 /** Vercel Cron invokes scheduled paths with GET. */
-export const GET = withRequestLogging(async function GET(request: Request) {
-  return runScheduledPayments(request);
-});
+export const GET = withMetrics(
+  "GET /api/cron",
+  withRequestLogging(async function GET(request: Request) {
+    return runScheduledPayments(request);
+  }),
+);
 
 /** Same run, for external schedulers and manual triggering. */
-export const POST = withRequestLogging(async function POST(request: Request) {
-  return runScheduledPayments(request);
-});
+export const POST = withMetrics(
+  "POST /api/cron",
+  withRequestLogging(async function POST(request: Request) {
+    return runScheduledPayments(request);
+  }),
+);

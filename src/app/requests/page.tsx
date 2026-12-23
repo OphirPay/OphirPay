@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
@@ -10,18 +11,34 @@ import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { type ApiError,useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
+import {
+  type ApiError,
+  apiFetchWithMeta,
+  useApiMutation,
+} from "@/hooks/useApiQuery";
 import { useWallet } from "@/hooks/useMultiWallet";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { getAssetInfo } from "@/lib/assets";
 import { PAGE_TITLES } from "@/lib/page-titles";
 import { generatePaymentLink } from "@/lib/payment-link";
 import { formatAmount } from "@/lib/utils";
+
+const DUE_DATE_LOCALE = "en-US";
+const DUE_DATE_TIME_ZONE = "UTC";
+
+function formatDueDate(date: string): string {
+  return new Date(date).toLocaleDateString(DUE_DATE_LOCALE, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: DUE_DATE_TIME_ZONE,
+  });
+}
 
 interface RequestData {
   id: string;
   amount: number;
   assetCode: string;
+  assetIssuer?: string | null;
   status: string;
   description?: string;
   recipientAddress?: string;
@@ -63,12 +80,26 @@ export default function RequestsPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
-    data: rawRequests,
+    data: requestsPages,
     isLoading: loading,
-  } = useApiQuery<RequestData[]>(["requests"], "/api/requests", {
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["requests"],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: "50" });
+      if (pageParam) params.set("cursor", pageParam);
+      return apiFetchWithMeta<RequestData[]>(`/api/requests?${params.toString()}`);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.hasMore && lastPage.meta.nextCursor
+        ? lastPage.meta.nextCursor
+        : undefined,
     refetchInterval: 60_000,
   });
-  const requests = Array.isArray(rawRequests) ? rawRequests : [];
+  const requests = requestsPages?.pages.flatMap((page) => page.data ?? []) ?? [];
 
   const createMutation = useApiMutation<CreateRequestBody, RequestData>(
     "/api/requests",
@@ -97,7 +128,7 @@ export default function RequestsPage() {
         recipientEmail: formEmail || undefined,
         notificationEmail: formNotificationEmail || undefined,
         dueDate: formDueDate
-          ? new Date(`${formDueDate}T23:59:59`).toISOString()
+          ? new Date(`${formDueDate}T23:59:59Z`).toISOString()
           : undefined,
       });
       setShowCreate(false);
@@ -127,6 +158,7 @@ export default function RequestsPage() {
       destination: req.recipientAddress || wallet.publicKey || "",
       amount: req.amount.toString(),
       assetCode: req.assetCode,
+      assetIssuer: req.assetIssuer ?? undefined,
       message: req.description,
     });
     const url = new URL(link);
@@ -225,13 +257,7 @@ export default function RequestsPage() {
                       </span>
                     )}
                     {req.dueDate && (
-                      <span>
-                        Due {new Date(req.dueDate).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </span>
+                      <span>Due {formatDueDate(req.dueDate)}</span>
                     )}
                     {req.lastReminderAt && (
                       <span>
@@ -241,7 +267,7 @@ export default function RequestsPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-                  <button
+                  <button type="button"
                     onClick={() => {
                       const link = getPaymentLink(req);
                       navigator.clipboard.writeText(link);
@@ -251,7 +277,7 @@ export default function RequestsPage() {
                   >
                     Copy Link
                   </button>
-                  <button
+                  <button type="button"
                     onClick={() => {
                       setSelectedRequest(req);
                       setShowQR(true);
@@ -261,7 +287,7 @@ export default function RequestsPage() {
                     QR Code
                   </button>
                   {req.status === "PENDING" && req.recipientEmail && (
-                    <button
+                    <button type="button"
                       onClick={async () => {
                         try {
                           await reminderMutation.mutateAsync({ id: req.id });
@@ -283,6 +309,18 @@ export default function RequestsPage() {
               </div>
             </div>
           ))}
+          {hasNextPage && (
+            <div className="flex justify-center pt-2">
+              <button type="button"
+                onClick={() => fetchNextPage()}
+                disabled={isFetchingNextPage}
+                data-testid="load-more-requests"
+                className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+              >
+                {isFetchingNextPage ? "Loading more..." : "Load more"}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -298,7 +336,7 @@ export default function RequestsPage() {
         size="md"
         footer={
           <>
-            <button
+            <button type="button"
               onClick={() => {
                 setShowCreate(false);
                 resetForm();
@@ -308,7 +346,7 @@ export default function RequestsPage() {
             >
               Cancel
             </button>
-            <button
+            <button type="button"
               onClick={handleCreate}
               disabled={submitting}
               className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-ophir-600 to-stellar-dark text-white text-sm font-medium hover:from-ophir-700 hover:to-stellar transition-all disabled:opacity-50 flex items-center gap-2"
@@ -443,7 +481,7 @@ export default function RequestsPage() {
                   selectedRequest.recipientAddress || wallet.publicKey || "",
                 amount: String(selectedRequest.amount),
                 assetCode: selectedRequest.assetCode,
-                assetIssuer: getAssetInfo(selectedRequest.assetCode).issuer,
+                assetIssuer: selectedRequest.assetIssuer ?? undefined,
                 description: selectedRequest.description,
               }
             : null

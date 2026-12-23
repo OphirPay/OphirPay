@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { expireDuePaymentRequests } from "@/lib/payment-request-lifecycle";
+import { isPaymentRequestOverdue } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { buildSep7PayUri } from "@/lib/stellar-uri";
-import { formatAmount } from "@/lib/utils";
+import { formatAmount, formatDueDate, shortenAddress } from "@/lib/utils";
 
 import { PayHandoff } from "./PayHandoff";
 import { RequestPaymentConfirmation } from "./RequestPaymentConfirmation";
@@ -23,6 +24,13 @@ interface PayPageProps {
   }>;
 }
 
+// Server-rendered so link previews show who is being paid.
+export async function generateMetadata({ params }: PayPageProps): Promise<Metadata> {
+  const { address } = await params;
+  if (!isValidStellarAddress(address)) return { title: "Invalid Payment Link" };
+  return { title: `Pay ${shortenAddress(address)}` };
+}
+
 /**
  * Shareable payment link route.
  * Offers SEP-7 wallet handoff and a browser-wallet fallback. When a request
@@ -34,7 +42,7 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
 
   if (!isValidStellarAddress(address)) {
     return (
-      <div className="max-w-lg mx-auto mt-12 animate-fade-in">
+      <main className="max-w-lg mx-auto mt-12 px-4 animate-fade-in">
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-8 text-center">
           <div className="h-16 w-16 mx-auto rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
             <svg
@@ -44,6 +52,8 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
               strokeWidth={2}
               stroke="currentColor"
               className="w-8 h-8 text-red-600 dark:text-red-400"
+              aria-hidden="true"
+              focusable="false"
             >
               <path
                 strokeLinecap="round"
@@ -52,10 +62,13 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
               />
             </svg>
           </div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
+          <h1 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
             Invalid Payment Link
-          </h2>
-          <p className="text-sm text-red-600 dark:text-red-400 mb-6 max-w-sm mx-auto">
+          </h1>
+          <p
+            id="invalid-payment-link-message"
+            className="text-sm text-red-700 dark:text-red-300 mb-6 max-w-sm mx-auto"
+          >
             The recipient address in this link is not a valid Stellar address.
             Please check the link and try again.
           </p>
@@ -66,17 +79,19 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
             Go to Send
           </a>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (requestId) {
-    await expireDuePaymentRequests();
     const paymentRequest = await prisma.paymentRequest.findUnique({
       where: { id: requestId },
     });
     if (!paymentRequest || paymentRequest.recipientAddress !== address) notFound();
 
+    const effectiveStatus = isPaymentRequestOverdue(paymentRequest)
+      ? "EXPIRED"
+      : paymentRequest.status;
     const requestAmount = paymentRequest.amount.toString();
     const sendSearch = new URLSearchParams({
       dest: address,
@@ -84,12 +99,15 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
       asset: paymentRequest.assetCode,
       requestId: paymentRequest.id,
     });
+    if (paymentRequest.assetIssuer) {
+      sendSearch.set("assetIssuer", paymentRequest.assetIssuer);
+    }
     const statusLabel =
-      paymentRequest.status === "PAID"
+      effectiveStatus === "PAID"
         ? "This invoice has been paid."
-        : paymentRequest.status === "EXPIRED"
+        : effectiveStatus === "EXPIRED"
           ? "This invoice has expired and can no longer be paid."
-          : paymentRequest.status === "CANCELLED"
+          : effectiveStatus === "CANCELLED"
             ? "This invoice was cancelled."
             : null;
     const paymentUri = buildSep7PayUri({
@@ -116,7 +134,7 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
           )}
           {paymentRequest.dueDate && (
             <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-              Due {paymentRequest.dueDate.toLocaleDateString()}
+              Due {formatDueDate(paymentRequest.dueDate)}
             </p>
           )}
           {statusLabel ? (
@@ -148,6 +166,13 @@ export default async function PayPage({ params, searchParams }: PayPageProps) {
   if (amount) search.set("amount", amount);
   if (memo) search.set("memo", memo);
   if (asset) search.set("asset", asset);
+  const resolvedIssuer = assetIssuer ?? issuer;
+  if (resolvedIssuer) search.set("assetIssuer", resolvedIssuer);
 
-  return <PayHandoff paymentUri={paymentUri} sendHref={`/send?${search.toString()}`} />;
+  return (
+    <main className="max-w-lg mx-auto mt-12 px-4">
+      <h1 className="sr-only">Send a Stellar payment</h1>
+      <PayHandoff paymentUri={paymentUri} sendHref={`/send?${search.toString()}`} />
+    </main>
+  );
 }

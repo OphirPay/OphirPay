@@ -130,4 +130,89 @@ describe("NewBatchPage CSV upload flow", () => {
     expect(within(dialog).getAllByText("100.00 XLM").length).toBeGreaterThan(0);
     expect(within(dialog).getByText("Total Amount")).toBeInTheDocument();
   });
+
+  it("disables submit when a CSV memo exceeds 28 bytes and re-enables after fixing it", async () => {
+    render(<NewBatchPage />);
+    fireEvent.click(screen.getByRole("tab", { name: "Upload CSV" }));
+
+    await uploadCsv(`address,amount,memo\n${OTHER_ADDRESS},100,ok\n`);
+    await waitFor(() => {
+      expect(submitButton()).not.toBeDisabled();
+    });
+
+    const memoInput = screen.getByDisplayValue("ok");
+    fireEvent.change(memoInput, { target: { value: "é".repeat(15) } });
+
+    expect(screen.getByTestId("csv-memo-counter-1")).toHaveTextContent(
+      "15 chars · 30/28 bytes · 2 bytes over limit"
+    );
+    expect(screen.getByTestId("csv-memo-counter-1-badge")).toHaveTextContent(
+      "Over limit"
+    );
+    await waitFor(() => {
+      expect(submitButton()).toBeDisabled();
+    });
+
+    fireEvent.change(memoInput, { target: { value: "é".repeat(14) } });
+    expect(screen.getByTestId("csv-memo-counter-1")).toHaveTextContent(
+      "14 chars · 28/28 bytes · 0 bytes remaining"
+    );
+    await waitFor(() => {
+      expect(submitButton()).not.toBeDisabled();
+    });
+  });
+});
+
+describe("NewBatchPage manual memo byte counter", () => {
+  it("updates as the user types and disables submit over 28 UTF-8 bytes", () => {
+    render(<NewBatchPage />);
+    fireEvent.change(screen.getByPlaceholderText("G... destination address"), {
+      target: { value: OTHER_ADDRESS },
+    });
+    fireEvent.change(screen.getByPlaceholderText("0.00"), {
+      target: { value: "10" },
+    });
+
+    const memoInput = screen.getByPlaceholderText("Memo (optional)");
+    const counter = screen.getByTestId("manual-memo-counter-1");
+    expect(counter).toHaveTextContent(
+      "0 chars · 0/28 bytes · 28 bytes remaining"
+    );
+    expect(submitButton()).not.toBeDisabled();
+
+    fireEvent.change(memoInput, { target: { value: "a".repeat(24) } });
+    expect(counter).toHaveTextContent(
+      "24 chars · 24/28 bytes · 4 bytes remaining"
+    );
+    expect(screen.getByTestId("manual-memo-counter-1-badge")).toHaveTextContent(
+      "Approaching limit"
+    );
+    expect(submitButton()).not.toBeDisabled();
+
+    fireEvent.change(memoInput, { target: { value: "a".repeat(29) } });
+    expect(counter).toHaveTextContent(
+      "29 chars · 29/28 bytes · 1 byte over limit"
+    );
+    expect(screen.getByTestId("manual-memo-counter-1-badge")).toHaveTextContent(
+      "Over limit"
+    );
+    expect(memoInput).toHaveAttribute("aria-invalid", "true");
+    expect(submitButton()).toBeDisabled();
+
+    fireEvent.change(memoInput, { target: { value: "é".repeat(15) } });
+    expect(counter).toHaveTextContent(
+      "15 chars · 30/28 bytes · 2 bytes over limit"
+    );
+    expect(submitButton()).toBeDisabled();
+
+    fireEvent.change(memoInput, { target: { value: "é".repeat(14) } });
+    expect(counter).toHaveTextContent(
+      "14 chars · 28/28 bytes · 0 bytes remaining"
+    );
+    expect(screen.getByTestId("manual-memo-counter-1-badge")).toHaveTextContent(
+      "Approaching limit"
+    );
+    expect(memoInput).toHaveAttribute("aria-invalid", "false");
+    expect(submitButton()).not.toBeDisabled();
+  });
 });

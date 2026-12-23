@@ -10,8 +10,8 @@ import {
   describeKeyInitiator,
 } from "@/lib/api-key-limits";
 import {
-  badRequestError,
   handleApiError,
+  notFoundError,
   sensitiveSuccessResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -138,7 +138,7 @@ export const POST = withMetrics(
     });
 
     if (!rotated) {
-      return badRequestError("API key not found, expired, or already rotated");
+      return notFoundError("API key");
     }
 
     logger.info("API key rotated", {

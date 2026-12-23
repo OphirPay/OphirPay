@@ -570,6 +570,7 @@ export interface ApiResponseBodies {
   deleteApiKeys: {
     "200": unknown;
     "400": unknown;
+    "404": unknown;
   };
   deleteApiPaymentsId: {
     "200": unknown;
@@ -910,6 +911,7 @@ export interface ApiResponseBodies {
   patchApiKeys: {
     "200": unknown;
     "400": unknown;
+    "404": unknown;
   };
   patchApiPaymentsId: {
     "200": unknown;
@@ -998,7 +1000,15 @@ export interface ApiResponseBodies {
     "409": ErrorResponse;
   };
   postApiJobsProcessDueRecurring: {
-    "200": unknown;
+    "200": {
+      success?: boolean;
+      data?: {
+        claimed: number;
+        created: number;
+        duplicates: number;
+        skipped: number;
+      };
+    };
     "401": ErrorResponse;
   };
   postApiKeys: {
@@ -1029,9 +1039,9 @@ export interface ApiResponseBodies {
         previousKeyValidUntil?: string;
       };
     };
-    "400": unknown;
     "401": ErrorResponse;
     "403": ErrorResponse;
+    "404": unknown;
     "429": ErrorResponse;
     "500": ErrorResponse;
   };

@@ -1877,6 +1877,8 @@ paths:
           description: Scopes updated
         "400":
           description: Missing key ID or invalid scope
+        "404":
+          description: API key not found
     delete:
       tags: [API Keys]
       summary: Revoke an API key
@@ -1891,6 +1893,8 @@ paths:
           description: Key revoked
         "400":
           description: Missing key ID
+        "404":
+          description: API key not found
 
   /api/keys/{id}/rotate:
     post:
@@ -1903,7 +1907,7 @@ paths:
 
         The previous key keeps working until `previousKeyValidUntil`; after
         that it is rejected. Rotating an already-rotated, revoked, expired, or
-        unknown key returns 400 rather than minting a second replacement, and
+        unknown key returns 404 rather than minting a second replacement, and
         the rotation is recorded in the audit log as `api_key:rotate`,
         including `details.initiatedBy` (the wallet or API key that requested
         it).
@@ -1947,7 +1951,7 @@ paths:
                         description: >
                           End of the overlap window, after which the previous
                           key stops authenticating
-        "400":
+        "404":
           description: Key not found, expired, or already rotated
         "401":
           $ref: "#/components/responses/Unauthorized"

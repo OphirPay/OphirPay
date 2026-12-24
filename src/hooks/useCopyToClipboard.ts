@@ -36,21 +36,23 @@ export function useCopyToClipboard(resetDelay = 2000): {
   const [state, setState] = useState<CopyState>({ copied: false, error: null });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const clearPendingTimer = useCallback(() => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+
   // Nothing may fire after unmount.
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    []
-  );
+  useEffect(() => clearPendingTimer, [clearPendingTimer]);
 
   const copy = useCallback(
     async (text: string): Promise<boolean> => {
+      clearPendingTimer();
       try {
         await navigator.clipboard.writeText(text);
         setState({ copied: true, error: null });
         // A second copy restarts the full delay.
-        if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => {
           timer.current = null;
           setState({ copied: false, error: null });
@@ -64,7 +66,7 @@ export function useCopyToClipboard(resetDelay = 2000): {
         return false;
       }
     },
-    [resetDelay]
+    [clearPendingTimer, resetDelay]
   );
 
   return { copy, state };

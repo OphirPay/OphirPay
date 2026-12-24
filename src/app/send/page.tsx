@@ -17,7 +17,12 @@ import { useToast } from "@/components/ui/Toast";
 import { useApiMutation } from "@/hooks/useApiQuery";
 import { useFeeStats } from "@/hooks/useFeeStats";
 import { useWallet } from "@/hooks/useMultiWallet";
-import { type AssetInfo,getAssetInfo, XLM_ASSET } from "@/lib/assets";
+import {
+  type AssetInfo,
+  getAssetInfo,
+  getAssetInfoByCodeAndIssuer,
+  XLM_ASSET,
+} from "@/lib/assets";
 import { recordPaymentOnChain } from "@/lib/contracts";
 import { downloadReceiptPdf } from "@/lib/receipt-pdf";
 import { type Frequency,FREQUENCY_LABELS, FREQUENCY_OPTIONS, frequencyLabel, nextRunAt } from "@/lib/recurrence";

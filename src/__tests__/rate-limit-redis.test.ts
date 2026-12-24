@@ -13,6 +13,7 @@
 //   • with no Redis configured the semantics are the in-memory ones.
 
 import { afterEach,beforeEach, describe, expect, it, vi } from "vitest";
+
 import { logger } from "@/lib/logger";
 
 // Deterministic stand-in for the optional `ioredis` dependency. The class

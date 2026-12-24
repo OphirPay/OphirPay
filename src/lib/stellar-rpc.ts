@@ -36,10 +36,14 @@ export function createRpcServerInstance(url: string, timeoutMs?: number): rpc.Se
 
 /**
  * Returns an RPC Server instance pointing to the current active endpoint.
+ * An explicit URL overrides the circuit breaker route when provided.
  */
-export function getResilientRpcServer(): rpc.Server {
-  const endpoint = rpcCircuitBreaker.getActiveEndpoint();
-  return createRpcServerInstance(endpoint);
+export function getResilientRpcServer(
+  url?: string,
+  options: { allowHttp?: boolean; timeout?: number } = {}
+): rpc.Server {
+  const endpoint = url ?? rpcCircuitBreaker.getActiveEndpoint();
+  return createRpcServerInstance(endpoint, options.timeout);
 }
 
 /**

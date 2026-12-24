@@ -58,9 +58,10 @@ export function AddressAutocomplete({
   const query = value.trim();
 
   const matches = useMemo(() => {
+    // refreshTick forces recomputation when another tab updates the address book
+    void refreshTick;
     if (!query) return [];
     return searchAddressBook(query);
-    // refreshTick forces recomputation when another tab updates the address book
   }, [query, refreshTick]);
 
   const canSave = useMemo(() => {

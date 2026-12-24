@@ -8,10 +8,8 @@ const envSchema = z.object({
   DIRECT_DATABASE_URL: z.string().optional(),
   NEXT_PUBLIC_STELLAR_NETWORK: z
     .enum(["TESTNET", "PUBLIC"], {
-      errorMap: () => ({
-        message:
-          'NEXT_PUBLIC_STELLAR_NETWORK must be "TESTNET" or "PUBLIC" (e.g. "MAINNET" is not valid)',
-      }),
+      error:
+        'NEXT_PUBLIC_STELLAR_NETWORK must be "TESTNET" or "PUBLIC" (e.g. "MAINNET" is not valid)',
     })
     .default("TESTNET"),
   // Optional: when unset, src/lib/stellar.ts picks the network-appropriate

@@ -58,7 +58,7 @@ const eslintConfig = [
     // Server code goes through src/lib/logger.ts instead of console.* (#2258).
     files: ["src/lib/**/*.{ts,tsx}", "src/app/api/**/*.{ts,tsx}"],
     rules: {
-      "no-console": ["error", { allow: [] }],
+      "no-console": "error",
     },
   },
   {

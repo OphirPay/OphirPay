@@ -22,7 +22,7 @@ vi.mock("@/hooks/useTheme", () => ({
 
 // Mock useMultiWallet / WalletButton
 vi.mock("@/components/WalletButton", () => ({
-  WalletButton: () => <button data-testid="mock-wallet-btn">Connect Wallet</button>,
+  WalletButton: () => <button type="button" data-testid="mock-wallet-btn">Connect Wallet</button>,
 }));
 
 describe("NotificationCenter Component", () => {

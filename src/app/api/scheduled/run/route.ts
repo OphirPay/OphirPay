@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-response";
 import { verifyCsrf } from "@/lib/csrf";
 import { ERROR_CODES } from "@/lib/error-codes";
+import { requireFeature } from "@/lib/feature-gate";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
@@ -16,7 +17,6 @@ import {
   getScheduledSourcePublicKey,
   SCHEDULED_SOURCE_SECRET_ENV,
 } from "@/lib/scheduled-payments";
-import { requireFeature } from "@/lib/feature-gate";
 
 /**
  * Cron endpoint — executes due scheduled payments.

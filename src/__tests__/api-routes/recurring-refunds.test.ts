@@ -424,6 +424,10 @@ describe("API Routes: Recurring & Refunds", () => {
 
     it("updates refund status successfully", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.refund.findFirst).mockResolvedValueOnce({
+        status: "APPROVED",
+        resolvedAt: null,
+      } as never);
       vi.mocked(prisma.refund.updateMany).mockResolvedValueOnce({ count: 1 });
 
       const res = await patchRefundById(

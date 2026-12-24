@@ -11,6 +11,7 @@ import {
 import { requireScope } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
+import { requireFeature } from "@/lib/feature-gate";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
@@ -25,7 +26,6 @@ import {
   isAllowedWebhookProtocol,
 } from "@/lib/validation/webhook";
 import { isSafeWebhookUrl } from "@/lib/webhook-url-guard";
-import { requireFeature } from "@/lib/feature-gate";
 
 // ── GET /api/webhooks ─────────────────────────────────────────
 

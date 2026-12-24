@@ -11,12 +11,12 @@ import {
 import { requireIdempotencyKey, withIdempotency } from "@/lib/api-route";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
+import { requireFeature } from "@/lib/feature-gate";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
 import { createRecurrenceSchema, paginationSchema } from "@/lib/validation-schemas";
-import { requireFeature } from "@/lib/feature-gate";
 
 const updateRecurrenceSchema = z.object({
   id: z.string().min(1),

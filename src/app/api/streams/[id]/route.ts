@@ -6,7 +6,7 @@ import { getAuthContext } from "@/lib/auth-session";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
 import { withMetrics } from "@/lib/metrics-middleware";
 import { withRequestLogging } from "@/lib/request-logging";
-import { validateIdParam } from "@/lib/validation";
+import { validateIdParam } from "@/lib/validate-params";
 
 /**
  * GET /api/streams/[id] — single stream lookup
@@ -24,11 +24,11 @@ export const GET = withMetrics("GET /api/streams/[id]", withRequestLogging(async
       );
     }
 
-    const parsed = validateIdParam(params, "numeric");
-    if (!parsed.ok) {
-      return parsed.response;
+    const parsed = await validateIdParam(params, "numeric");
+    if (!parsed.success) {
+      return notFoundError("Stream");
     }
-    const streamId = parsed.id;
+    const streamId = Number(parsed.id);
 
     const result = await simulateContractCall(
       DEFAULT_CONTRACT_ID,

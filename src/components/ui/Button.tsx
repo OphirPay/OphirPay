@@ -70,7 +70,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
-        type={type}
+        type={type === "submit" ? "submit" : "button"}
         disabled={disabled || loading}
         className={cn(
           "inline-flex items-center justify-center rounded-full font-medium transition-all duration-300",

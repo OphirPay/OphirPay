@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {
-  badRequestError,
   handleApiError,
+  notFoundError,
   requireJsonContentType,
   successResponse,
   unauthorizedError,
@@ -42,7 +42,7 @@ export const PATCH = withMetrics("PATCH /api/hooks/[id]", withRequestLogging(asy
       where: { id, userId: auth.userId },
       data: { active: parsed.data.active },
     });
-    if (result.count === 0) return badRequestError("Hook not found");
+    if (result.count === 0) return notFoundError("Hook");
 
     return successResponse({ updated: true });
   } catch (err) {

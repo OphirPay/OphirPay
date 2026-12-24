@@ -1,9 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { expect,test } from '@playwright/test';
+
 import {
-  gotoApp,
+  clickButton,
   expectToast,
   fillByLabel,
-  clickButton,
+  gotoApp,
 } from './helpers';
 
 const VALID_ADDRESS =

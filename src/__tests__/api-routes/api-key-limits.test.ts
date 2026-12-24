@@ -59,6 +59,7 @@ const userId = "user_1370";
 function createRequest(body: Record<string, unknown> = {}) {
   return new Request("http://localhost/api/keys", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: "CI bot", ...body }),
   });
 }
@@ -66,6 +67,7 @@ function createRequest(body: Record<string, unknown> = {}) {
 function rotateRequest() {
   return new Request("http://localhost/api/keys/key_1/rotate", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
   });
 }
 

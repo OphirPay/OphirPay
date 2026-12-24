@@ -54,6 +54,7 @@ describe("API Route: POST /api/webhooks/[id]/replay (#2239)", () => {
     const res = await POST(
       new Request("http://localhost/api/webhooks/wh_missing/replay", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
       }),
       { params: Promise.resolve({ id: "wh_missing" }) },
@@ -78,6 +79,7 @@ describe("API Route: POST /api/webhooks/[id]/replay (#2239)", () => {
     const res = await POST(
       new Request("http://localhost/api/webhooks/wh_1/replay", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ since: tooOld }),
       }),
       { params: Promise.resolve({ id: "wh_1" }) },
@@ -93,6 +95,7 @@ describe("API Route: POST /api/webhooks/[id]/replay (#2239)", () => {
     const res = await POST(
       new Request("http://localhost/api/webhooks/wh_1/replay", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ limit: REPLAY_MAX_COUNT + 1 }),
       }),
       { params: Promise.resolve({ id: "wh_1" }) },
@@ -142,6 +145,7 @@ describe("API Route: POST /api/webhooks/[id]/replay (#2239)", () => {
     const res = await POST(
       new Request("http://localhost/api/webhooks/wh_1/replay", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ since: since.toISOString(), limit: 10 }),
       }),
       { params: Promise.resolve({ id: "wh_1" }) },

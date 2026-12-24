@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { handleApiError,successResponse, unauthorizedError } from "@/lib/api-response";
+import { handleApiError,requireJsonContentType,successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { proposeMultisigPayment } from "@/lib/contract-advanced";
 import { verifyCsrf } from "@/lib/csrf";
@@ -13,6 +13,9 @@ import { proposeMultisigPaymentSchema,validateBody } from "@/lib/validation-sche
  */
 export const POST = withMetrics("POST /api/multisig/propose", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const auth = await getAuthContext(request);
     if (!auth) {
       return unauthorizedError(

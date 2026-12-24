@@ -47,6 +47,9 @@ export const POST = withMetrics(
     { params }: { params: Promise<{ id: string }> },
   ) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

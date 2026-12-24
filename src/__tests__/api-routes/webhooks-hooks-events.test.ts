@@ -61,6 +61,7 @@ import { MAX_HOOKS_PER_USER, MAX_WEBHOOKS_PER_USER } from "@/lib/rate-limit";
 function webhookPostRequest() {
   return new Request("http://localhost/api/webhooks", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       url: "https://example.com/webhook",
       events: ["payment.created"],
@@ -71,6 +72,7 @@ function webhookPostRequest() {
 function hookPostRequest() {
   return new Request("http://localhost/api/hooks", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       eventType: "payment.created",
       webhookUrl: "https://example.com/hook",
@@ -136,7 +138,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
         })
       );
       const res = await postWebhooks(
-        new Request("http://localhost/api/webhooks", { method: "POST" })
+        new Request("http://localhost/api/webhooks", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -146,6 +148,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await postWebhooks(
         new Request("http://localhost/api/webhooks", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: "https://example.com/webhook", events: ["payment.created"] }),
         })
       );
@@ -157,6 +160,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await postWebhooks(
         new Request("http://localhost/api/webhooks", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: "invalid-url", events: [] }),
         })
       );
@@ -168,6 +172,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await postWebhooks(
         new Request("http://localhost/api/webhooks", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: "https://localhost:3000/hook", events: ["payment.created"] }),
         })
       );
@@ -189,6 +194,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await postWebhooks(
         new Request("http://localhost/api/webhooks", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: "https://example.com/webhook", events: ["payment.created"] }),
         })
       );
@@ -402,7 +408,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
           status: 403,
         })
       );
-      const res = await postHooks(new Request("http://localhost/api/hooks", { method: "POST" }));
+      const res = await postHooks(new Request("http://localhost/api/hooks", { method: "POST", headers: { "Content-Type": "application/json" } }));
       expect(res.status).toBe(403);
     });
 
@@ -411,6 +417,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await postHooks(
         new Request("http://localhost/api/hooks", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             eventType: "payment.created",
             webhookUrl: "http://127.0.0.1/hook",
@@ -433,6 +440,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await postHooks(
         new Request("http://localhost/api/hooks", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             eventType: "payment.created",
             webhookUrl: "https://example.com/hook",
@@ -509,7 +517,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
         })
       );
       const res = await patchHookById(
-        new Request("http://localhost/api/hooks/hk_1", { method: "PATCH" }),
+        new Request("http://localhost/api/hooks/hk_1", { method: "PATCH", headers: { "Content-Type": "application/json" } }),
         {
           params: Promise.resolve({ id: "hk_1" }),
         }
@@ -522,6 +530,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await patchHookById(
         new Request("http://localhost/api/hooks/hk_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ active: false }),
         }),
         { params: Promise.resolve({ id: "hk_1" }) }
@@ -529,18 +538,22 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       expect(res.status).toBe(401);
     });
 
-    it("returns 400 when hook is not found", async () => {
+    it("returns 404 when hook is not found", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       vi.mocked(prisma.notificationHook.updateMany).mockResolvedValueOnce({ count: 0 });
 
       const res = await patchHookById(
         new Request("http://localhost/api/hooks/hk_none", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ active: false }),
         }),
         { params: Promise.resolve({ id: "hk_none" }) }
       );
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error.code).toBe("NOT_FOUND");
+      expect(body.error.message).toBe("Hook not found");
     });
 
     it("updates hook status successfully", async () => {
@@ -550,6 +563,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       const res = await patchHookById(
         new Request("http://localhost/api/hooks/hk_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ active: false }),
         }),
         { params: Promise.resolve({ id: "hk_1" }) }

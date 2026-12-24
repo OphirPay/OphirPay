@@ -69,15 +69,15 @@ vi.mock("@/components/BatchConfirmDialog", () => ({
     open ? (
       <div data-testid="batch-confirm-dialog">
         <div>Confirm Batch Payment</div>
-        <button onClick={onCancel}>Cancel</button>
-        <button data-testid="batch-confirm-send">Confirm & Sign</button>
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <button type="button" data-testid="batch-confirm-send">Confirm & Sign</button>
       </div>
     ) : null,
 }));
 
 // Mock the CopyButton
 vi.mock("@/components/ui/CopyButton", () => ({
-  CopyButton: () => <button>Copy</button>,
+  CopyButton: () => <button type="button">Copy</button>,
 }));
 
 // Mock next/link

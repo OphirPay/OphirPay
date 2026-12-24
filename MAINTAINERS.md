@@ -8,6 +8,12 @@ This file lists the current project maintainers and their areas of responsibilit
 | ----------------- | ---------------------------------------- | --------------- | --------------------------------------- |
 | **OphirPay Team** | [@OphirPay](https://github.com/OphirPay) | Lead Maintainer | Overall project direction, architecture |
 
+## Collaborators
+
+| Name             | GitHub                                           | Role         | Focus Area                                              |
+| ---------------- | ------------------------------------------------ | ------------ | ------------------------------------------------------- |
+| **wasim-builds** | [@wasim-builds](https://github.com/wasim-builds) | Collaborator | SSE event streaming, multisig, Soroban contracts, CI/CD |
+
 ## Area Owners
 
 Per [CODEOWNERS](.github/CODEOWNERS), PRs are auto-assigned to these teams:

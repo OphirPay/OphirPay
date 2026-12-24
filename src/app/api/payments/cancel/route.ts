@@ -9,7 +9,7 @@ import {
   problemNotFound,
   problemUnauthorized,
 } from "@/lib/api-errors";
-import { successResponse } from "@/lib/api-response";
+import { requireJsonContentType, successResponse } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { verifyCsrf } from "@/lib/csrf";
 import { logger } from "@/lib/logger";
@@ -33,6 +33,9 @@ export const POST = withMetrics("POST /api/payments/cancel", withRequestLogging(
 ) {
   const instance = new URL(request.url).pathname;
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return problemFromLegacyResponse(csrfError, instance);
 
@@ -65,12 +68,15 @@ export const POST = withMetrics("POST /api/payments/cancel", withRequestLogging(
       });
       if (!existing) return problemNotFound("Payment", { instance });
       return problemFromLegacyResponse(
-        {
-          status: 409,
-          json: async () => ({
-            error: `Payment cannot be cancelled in status ${existing.status}. Submitted, confirmed or completed payments cannot be cancelled.`,
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "CONFLICT",
+              message: `Payment cannot be cancelled in status ${existing.status}. Submitted, confirmed or completed payments cannot be cancelled.`,
+            },
           }),
-        },
+          { status: 409, headers: { "Content-Type": "application/json" } }
+        ),
         instance
       );
     }

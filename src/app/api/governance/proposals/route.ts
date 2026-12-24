@@ -2,7 +2,7 @@
 import { nativeToScVal } from "@stellar/stellar-sdk";
 
 import { cacheDelete,cachedFetch } from "@/lib/api-cache";
-import { handleApiError, successResponse, unauthorizedError } from "@/lib/api-response";
+import { handleApiError, requireJsonContentType, successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { createGovernanceProposal } from "@/lib/contract-advanced";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
@@ -78,6 +78,9 @@ export const GET = withMetrics("GET /api/governance/proposals", withRequestLoggi
  */
 export const POST = withMetrics("POST /api/governance/proposals", withRequestLogging(async function POST(request: Request) {
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

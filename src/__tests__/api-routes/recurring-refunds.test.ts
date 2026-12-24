@@ -86,7 +86,7 @@ describe("API Routes: Recurring & Refunds", () => {
     it("POST returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
       const res = await postRecurring(
-        new Request("http://localhost/api/recurring", { method: "POST" })
+        new Request("http://localhost/api/recurring", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(401);
     });
@@ -96,6 +96,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRecurring(
         new Request("http://localhost/api/recurring", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: "", frequency: "INVALID" }),
         })
       );
@@ -212,16 +213,17 @@ describe("API Routes: Recurring & Refunds", () => {
       expect(res.status).toBe(401);
     });
 
-    it("returns 400 when the recurrence is not found", async () => {
+    it("returns 404 when the recurrence is not found", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       vi.mocked(prisma.recurrence.updateMany).mockResolvedValueOnce({ count: 0 });
       const res = await patchRecurringById(
         new Request("http://localhost/api/recurring/rec_missing", { method: "PATCH" }),
         { params: Promise.resolve({ id: "rec_missing" }) }
       );
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
       const data = await res.json();
-      expect(data.error.message).toContain("not found");
+      expect(data.error.code).toBe("NOT_FOUND");
+      expect(data.error.message).toBe("Recurring payment not found");
     });
 
     it("cancels (deactivates) a recurring payment scoped to the owner", async () => {
@@ -289,7 +291,7 @@ describe("API Routes: Recurring & Refunds", () => {
         })
       );
       const res = await postRefunds(
-        new Request("http://localhost/api/refunds", { method: "POST" })
+        new Request("http://localhost/api/refunds", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -299,6 +301,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRefunds(
         new Request("http://localhost/api/refunds", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             paymentId: 1,
             amount: 50,
@@ -316,6 +319,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRefunds(
         new Request("http://localhost/api/refunds", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ amount: -10 }),
         })
       );
@@ -338,6 +342,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await postRefunds(
         new Request("http://localhost/api/refunds", {
           method: "POST",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             paymentId: 101,
             amount: 25,
@@ -364,6 +369,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "APPROVED" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }
@@ -376,6 +382,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "APPROVED" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }
@@ -388,6 +395,7 @@ describe("API Routes: Recurring & Refunds", () => {
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "INVALID_STATUS" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }
@@ -395,29 +403,37 @@ describe("API Routes: Recurring & Refunds", () => {
       expect(res.status).toBe(400);
     });
 
-    it("returns 400 when refund is not found", async () => {
+    it("returns 404 when refund is not found", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
-      vi.mocked(prisma.refund.updateMany).mockResolvedValueOnce({ count: 0 });
+      vi.mocked(prisma.refund.findFirst).mockResolvedValueOnce(null);
 
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_none", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "APPROVED" }),
         }),
         { params: Promise.resolve({ id: "ref_none" }) }
       );
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
       const data = await res.json();
-      expect(data.error.message).toContain("Refund not found");
+      expect(data.error.code).toBe("NOT_FOUND");
+      expect(data.error.message).toBe("Refund not found");
+      expect(prisma.refund.updateMany).not.toHaveBeenCalled();
     });
 
     it("updates refund status successfully", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.refund.findFirst).mockResolvedValueOnce({
+        status: "APPROVED",
+        resolvedAt: null,
+      } as never);
       vi.mocked(prisma.refund.updateMany).mockResolvedValueOnce({ count: 1 });
 
       const res = await patchRefundById(
         new Request("http://localhost/api/refunds/ref_1", {
           method: "PATCH",
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "PROCESSED" }),
         }),
         { params: Promise.resolve({ id: "ref_1" }) }

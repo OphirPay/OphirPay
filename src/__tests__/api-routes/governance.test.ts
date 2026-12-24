@@ -160,7 +160,7 @@ describe("API Routes: Governance", () => {
         })
       );
       const res = await postProposals(
-        new Request("http://localhost/api/governance/proposals", { method: "POST" })
+        new Request("http://localhost/api/governance/proposals", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -168,7 +168,7 @@ describe("API Routes: Governance", () => {
     it("returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
       const res = await postProposals(
-        new Request("http://localhost/api/governance/proposals", { method: "POST" })
+        new Request("http://localhost/api/governance/proposals", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(401);
     });
@@ -177,6 +177,7 @@ describe("API Routes: Governance", () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       const res = await postProposals(
         new Request("http://localhost/api/governance/proposals", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ title: "" }),
         })
@@ -193,6 +194,7 @@ describe("API Routes: Governance", () => {
 
       const res = await postProposals(
         new Request("http://localhost/api/governance/proposals", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({
             proposer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
@@ -213,6 +215,7 @@ describe("API Routes: Governance", () => {
 
       const res = await postProposals(
         new Request("http://localhost/api/governance/proposals", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({
             proposer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
@@ -230,7 +233,7 @@ describe("API Routes: Governance", () => {
     it("returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
       const res = await postVote(
-        new Request("http://localhost/api/governance/vote", { method: "POST" })
+        new Request("http://localhost/api/governance/vote", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(401);
     });
@@ -243,7 +246,7 @@ describe("API Routes: Governance", () => {
         })
       );
       const res = await postVote(
-        new Request("http://localhost/api/governance/vote", { method: "POST" })
+        new Request("http://localhost/api/governance/vote", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -257,6 +260,7 @@ describe("API Routes: Governance", () => {
 
       const res = await postVote(
         new Request("http://localhost/api/governance/vote", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({
             voter: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
@@ -277,6 +281,7 @@ describe("API Routes: Governance", () => {
 
       const res = await postVote(
         new Request("http://localhost/api/governance/vote", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({
             voter: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
@@ -299,7 +304,7 @@ describe("API Routes: Governance", () => {
         })
       );
       const res = await postExecuteGov(
-        new Request("http://localhost/api/governance/execute", { method: "POST" })
+        new Request("http://localhost/api/governance/execute", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(403);
     });
@@ -307,7 +312,7 @@ describe("API Routes: Governance", () => {
     it("returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
       const res = await postExecuteGov(
-        new Request("http://localhost/api/governance/execute", { method: "POST" })
+        new Request("http://localhost/api/governance/execute", { method: "POST", headers: { "Content-Type": "application/json" } })
       );
       expect(res.status).toBe(401);
     });
@@ -321,6 +326,7 @@ describe("API Routes: Governance", () => {
 
       const res = await postExecuteGov(
         new Request("http://localhost/api/governance/execute", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ proposalId: 8 }),
         })
@@ -337,6 +343,7 @@ describe("API Routes: Governance", () => {
 
       const res = await postExecuteGov(
         new Request("http://localhost/api/governance/execute", {
+          headers: { "Content-Type": "application/json" },
           method: "POST",
           body: JSON.stringify({ proposalId: 8 }),
         })

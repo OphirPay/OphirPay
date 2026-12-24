@@ -3,7 +3,6 @@
 import { logger } from "@/lib/logger";
 import { incCircuitBreakerTrips } from "@/lib/metrics-counters";
 import { getFailoverProbeTimeoutMs } from "@/lib/timeout";
-import { Networks } from "@stellar/stellar-sdk";
 
 /**
  * Soroban RPC Circuit Breaker & Health Probe Fallback (issue #1421).
@@ -27,6 +26,26 @@ export const DEFAULT_PRIMARY_RPC =
   process.env.NEXT_PUBLIC_STELLAR_RPC_URL ||
   "https://soroban-testnet.stellar.org:443";
 
+const NETWORK_PASSPHRASES = {
+  TESTNET: "Test SDF Network ; September 2015",
+  PUBLIC: "Public Global Stellar Network ; September 2015",
+  FUTURENET: "Test SDF Future Network ; October 2022",
+} as const;
+
+/** Primary RPC URL for the given network (env override or network default). */
+export function getPrimaryRpcUrl(network: "TESTNET" | "PUBLIC"): string {
+  const configured = process.env.NEXT_PUBLIC_STELLAR_RPC_URL?.trim();
+  if (configured) return configured;
+  return network === "PUBLIC"
+    ? MAINNET_FALLBACK_RPCS[0]!
+    : DEFAULT_PRIMARY_RPC;
+}
+
+/** Fallback URL overrides from `STELLAR_RPC_FALLBACK_URLS` (empty when unset). */
+export function getRpcFallbackOverrideUrls(): string[] {
+  return getEnvFallbackRpcs() ?? [];
+}
+
 export const TESTNET_FALLBACK_RPCS = [
   "https://soroban-testnet.stellar.org:443",
   "https://rpc-testnet.stellar.org:443",
@@ -45,15 +64,15 @@ export function getNetworkPassphraseForUrl(url: string): string {
   const configured = (process.env.NEXT_PUBLIC_STELLAR_NETWORK || "").toLowerCase();
   const lower = url.toLowerCase();
 
-  if (lower.includes("testnet")) return Networks.TESTNET;
-  if (lower.includes("futurenet")) return Networks.FUTURENET;
+  if (lower.includes("testnet")) return NETWORK_PASSPHRASES.TESTNET;
+  if (lower.includes("futurenet")) return NETWORK_PASSPHRASES.FUTURENET;
   if (lower.includes("mainnet") || lower.includes("soroban.stellar.org")) {
-    return Networks.PUBLIC;
+    return NETWORK_PASSPHRASES.PUBLIC;
   }
 
-  if (configured === "public" || configured === "mainnet") return Networks.PUBLIC;
-  if (configured === "futurenet") return Networks.FUTURENET;
-  return Networks.TESTNET;
+  if (configured === "public" || configured === "mainnet") return NETWORK_PASSPHRASES.PUBLIC;
+  if (configured === "futurenet") return NETWORK_PASSPHRASES.FUTURENET;
+  return NETWORK_PASSPHRASES.TESTNET;
 }
 
 /**
@@ -63,7 +82,9 @@ export function getNetworkPassphraseForUrl(url: string): string {
 export function getDefaultSecondaryRpcs(primary: string = DEFAULT_PRIMARY_RPC): string[] {
   const primaryPassphrase = getNetworkPassphraseForUrl(primary);
   const candidates =
-    primaryPassphrase === Networks.PUBLIC ? MAINNET_FALLBACK_RPCS : TESTNET_FALLBACK_RPCS;
+    primaryPassphrase === NETWORK_PASSPHRASES.PUBLIC
+      ? MAINNET_FALLBACK_RPCS
+      : TESTNET_FALLBACK_RPCS;
 
   return candidates.filter((url) => url !== primary);
 }

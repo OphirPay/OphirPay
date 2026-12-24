@@ -17,8 +17,8 @@ describe("BatchConfirmDialog", () => {
   it("traps focus in both directions and restores the previous focus", () => {
     const page = (open: boolean) => (
       <>
-        <button>Review batch</button>
-        <button>Outside dialog</button>
+        <button type="button">Review batch</button>
+        <button type="button">Outside dialog</button>
         <BatchConfirmDialog {...baseProps} open={open} recipients={[]} />
       </>
     );

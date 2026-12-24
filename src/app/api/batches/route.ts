@@ -6,6 +6,7 @@ import {
   badRequestError,
   conflictError,
   handleApiError,
+  requireJsonContentType,
   successResponse,
   unauthorizedError,
   validationError,
@@ -183,6 +184,9 @@ export const POST = withMetrics("POST /api/batches", withRequestLogging(async fu
   // request that then failed.
   let claim: IdempotencyClaim | null = null;
   try {
+    const contentTypeError = requireJsonContentType(request);
+    if (contentTypeError) return contentTypeError;
+
     const csrfError = verifyCsrf(request);
     if (csrfError) return csrfError;
 

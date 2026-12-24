@@ -3,11 +3,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { formatDueDate } from "@/lib/date-format";
 import { isPaymentRequestOverdue } from "@/lib/payment-request-lifecycle";
 import prisma from "@/lib/prisma";
 import { isValidStellarAddress } from "@/lib/stellar";
 import { buildSep7PayUri } from "@/lib/stellar-uri";
-import { formatAmount, formatDueDate, shortenAddress } from "@/lib/utils";
+import { formatAmount, shortenAddress } from "@/lib/utils";
 
 import { PayHandoff } from "./PayHandoff";
 import { RequestPaymentConfirmation } from "./RequestPaymentConfirmation";

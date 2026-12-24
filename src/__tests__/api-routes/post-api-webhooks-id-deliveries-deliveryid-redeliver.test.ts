@@ -76,7 +76,7 @@ describe("API Route: POST /api/webhooks/[id]/deliveries/[deliveryId]/redeliver (
     expect(res.status).toBe(401);
   });
 
-  it("returns 400 when the webhook is unknown", async () => {
+  it("returns 404 when the webhook is unknown or belongs to another account", async () => {
     vi.mocked(prisma.webhook.findFirst).mockResolvedValueOnce(null);
 
     const res = await POST(
@@ -86,12 +86,13 @@ describe("API Route: POST /api/webhooks/[id]/deliveries/[deliveryId]/redeliver (
       { params: Promise.resolve({ id: "wh_missing", deliveryId: "del_1" }) },
     );
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
     const body = await res.json();
+    expect(body.error.code).toBe("NOT_FOUND");
     expect(body.error.message).toMatch(/webhook not found/i);
   });
 
-  it("returns 400 when the delivery is unknown", async () => {
+  it("returns 404 when the delivery is unknown or belongs to another webhook", async () => {
     vi.mocked(prisma.webhook.findFirst).mockResolvedValueOnce({
       id: "wh_1",
       userId: "user_123",
@@ -108,8 +109,9 @@ describe("API Route: POST /api/webhooks/[id]/deliveries/[deliveryId]/redeliver (
       { params: Promise.resolve({ id: "wh_1", deliveryId: "del_missing" }) },
     );
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
     const body = await res.json();
+    expect(body.error.code).toBe("NOT_FOUND");
     expect(body.error.message).toMatch(/delivery not found/i);
   });
 

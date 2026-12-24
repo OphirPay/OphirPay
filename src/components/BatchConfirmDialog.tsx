@@ -1,6 +1,7 @@
 "use client";
 // SPDX-License-Identifier: MIT
 
+import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import {
@@ -35,6 +36,7 @@ interface BatchConfirmDialogProps {
 }
 
 const MAX_VISIBLE = 5;
+const TOOLTIP_DURATION = 2000; // 2 seconds
 
 export function BatchConfirmDialog({
   open,
@@ -55,9 +57,31 @@ export function BatchConfirmDialog({
       ? formatAmount(totalAmount, "XLM")
       : `${formatXlmAmount(totalAmount)} XLM`;
 
+  // Copy-to-clipboard feedback ("Copied!" tooltip + screen-reader announcement)
+  const [feedback, setFeedback] = useState<{ index: number; error: boolean } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const copyAddress = useCallback(async (fullAddress: string, index: number) => {
+    try {
+      await navigator.clipboard.writeText(fullAddress);
+      setFeedback({ index, error: false });
+      setAnnouncement("Address copied to clipboard");
+    } catch (err) {
+      console.error("Failed to copy address:", err);
+      setFeedback({ index, error: true });
+      setAnnouncement("Failed to copy address");
+    }
+    setTimeout(() => {
+      setFeedback(null);
+      setAnnouncement("");
+    }, TOOLTIP_DURATION);
+  }, []);
+
   return (
     <Modal open={open} onClose={onCancel} title="Confirm Batch Payment" size="md">
       <div className="space-y-4">
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {announcement}
+        </div>
         {/* Summary */}
         <div className="rounded-lg bg-gray-50 dark:bg-gray-800/50 p-3 sm:p-4 space-y-2">
           <div className="flex justify-between text-sm">
@@ -123,9 +147,28 @@ export function BatchConfirmDialog({
                 key={i}
                 className="flex items-center justify-between px-3 py-2.5 sm:py-2 bg-white dark:bg-gray-900"
               >
-                <span className="text-xs font-mono text-gray-700 dark:text-gray-300 truncate">
+                <button
+                  type="button"
+                  className="inline-flex items-center text-xs font-mono text-gray-700 dark:text-gray-300 truncate rounded cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  title="Click to copy full address"
+                  aria-label={`Copy address ${shortenAddress(r.address, 8)}`}
+                  onClick={() => copyAddress(r.address, i)}
+                >
                   {shortenAddress(r.address, 8)}
-                </span>
+                  {feedback && feedback.index === i && (
+                    <span
+                      className={
+                        "ml-2 inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded " +
+                        (feedback.error
+                          ? "text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/30"
+                          : "text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-900/30")
+                      }
+                      role="tooltip"
+                    >
+                      {feedback.error ? "Copy failed" : "Copied!"}
+                    </span>
+                  )}
+                </button>
                 <span className="text-xs font-mono font-semibold text-gray-900 dark:text-white ml-3">
                   {formatXlmStroops(parseXlmAmount(r.amount) ?? BigInt(0))}
                 </span>

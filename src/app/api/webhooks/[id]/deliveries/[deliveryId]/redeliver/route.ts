@@ -3,6 +3,7 @@
 import {
   badRequestError,
   handleApiError,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -42,7 +43,7 @@ export const POST = withMetrics(
     const webhook = await prisma.webhook.findFirst({
       where: { id, userId: auth.userId },
     });
-    if (!webhook) return badRequestError("Webhook not found");
+    if (!webhook) return notFoundError("Webhook");
     if (!webhook.isActive) {
       return badRequestError("Webhook is paused — activate it before redelivering");
     }
@@ -55,7 +56,7 @@ export const POST = withMetrics(
         },
       },
     });
-    if (!prior) return badRequestError("Delivery not found");
+    if (!prior) return notFoundError("Webhook delivery");
 
     const payload = toWebhookPayload(prior.event);
     const result = await deliverWebhook(webhook.url, webhook.secret, payload);

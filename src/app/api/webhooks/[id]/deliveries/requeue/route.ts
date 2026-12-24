@@ -4,6 +4,7 @@ import {
   badRequestError,
   forbiddenError,
   handleApiError,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -49,7 +50,7 @@ export const POST = withMetrics(
       select: { id: true, isActive: true },
     });
     if (!webhook) {
-      return badRequestError("Webhook not found");
+      return notFoundError("Webhook");
     }
     if (!webhook.isActive) {
       return forbiddenError("Webhook is inactive — activate it before requeuing deliveries");

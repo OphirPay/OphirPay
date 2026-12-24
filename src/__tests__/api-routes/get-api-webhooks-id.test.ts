@@ -46,11 +46,12 @@ describe("GET /api/webhooks/[id]", () => {
       params: Promise.resolve({ id: "wh_foreign" }),
     });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(404);
     expect(prisma.webhook.findFirst).toHaveBeenCalledWith({
       where: { id: "wh_foreign", userId: MOCK_AUTH.userId },
     });
     const json = await res.json();
+    expect(json.error.code).toBe("NOT_FOUND");
     expect(json.error.message).toContain("Webhook not found");
   });
 

@@ -3,6 +3,7 @@
 import {
   badRequestError,
   handleApiError,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -33,7 +34,7 @@ export const GET = withMetrics(
       where: { id, userId: auth.userId },
       select: { id: true },
     });
-    if (!webhook) return badRequestError("Webhook not found");
+    if (!webhook) return notFoundError("Webhook");
 
     const { searchParams } = new URL(request.url);
     const parsed = webhookDeliveriesQuerySchema.safeParse(

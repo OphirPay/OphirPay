@@ -5,7 +5,7 @@ import crypto from "crypto";
 import {
   badRequestError,
   handleApiError,
-  requireJsonContentType,
+  notFoundError,
   successResponse,
   unauthorizedError,
 } from "@/lib/api-response";
@@ -69,7 +69,7 @@ export const POST = withMetrics(
     const webhook = await prisma.webhook.findFirst({
       where: { id, userId: auth.userId },
     });
-    if (!webhook) return badRequestError("Webhook not found");
+    if (!webhook) return notFoundError("Webhook");
     if (!webhook.isActive) return badRequestError("Webhook is paused — activate it before replaying events");
 
     const subscribedEvents = parseSubscribedEvents(webhook.events);

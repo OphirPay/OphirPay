@@ -1514,9 +1514,11 @@ paths:
         "200":
           description: Secret rotated (new secret returned once)
         "400":
-          description: Missing webhook ID or webhook not found
+          description: Missing webhook ID
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       tags: [Webhooks]
       summary: Delete a webhook
@@ -1533,6 +1535,8 @@ paths:
           description: Missing webhook ID
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/webhooks/{id}:
     get:
@@ -1636,6 +1640,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/webhooks/{id}/deliveries:
     get:
@@ -1655,6 +1661,8 @@ paths:
           description: Delivery history (original + replay attempts)
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/webhooks/{id}/deliveries/{deliveryId}:
     get:
@@ -1745,6 +1753,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   # ── API Keys ──────────────────────────────────────────────
   /api/keys:
@@ -1879,6 +1889,8 @@ paths:
           description: Scopes updated
         "400":
           description: Missing key ID or invalid scope
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       tags: [API Keys]
       summary: Revoke an API key
@@ -1893,6 +1905,8 @@ paths:
           description: Key revoked
         "400":
           description: Missing key ID
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/keys/{id}/rotate:
     post:
@@ -1904,8 +1918,9 @@ paths:
         deploy the new credential without an authentication outage.
 
         The previous key keeps working until `previousKeyValidUntil`; after
-        that it is rejected. Rotating an already-rotated, revoked, expired, or
-        unknown key returns 400 rather than minting a second replacement, and
+        that it is rejected. Rotating an already-rotated, revoked, or expired
+        key returns 400, while an unknown or foreign key returns 404. Neither
+        case mints a second replacement, and
         the rotation is recorded in the audit log as `api_key:rotate`,
         including `details.initiatedBy` (the wallet or API key that requested
         it).
@@ -1950,11 +1965,13 @@ paths:
                           End of the overlap window, after which the previous
                           key stops authenticating
         "400":
-          description: Key not found, expired, or already rotated
+          description: Key is expired or already rotated
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           description: >
             Hourly API-key create/rotate quota exhausted. `Retry-After` and

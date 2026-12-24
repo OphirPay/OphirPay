@@ -56,7 +56,7 @@ export const POST = withMetrics(
         },
       },
     });
-    if (!prior) return notFoundError("Delivery");
+    if (!prior) return notFoundError("Webhook delivery");
 
     const payload = toWebhookPayload(prior.event);
     const result = await deliverWebhook(webhook.url, webhook.secret, payload);

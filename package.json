@@ -70,6 +70,7 @@
     "test:watch": "vitest",
     "test:openapi": "vitest run src/__tests__/openapi-conformance.test.ts",
     "check:docs-links": "node scripts/check-markdown-links.mjs",
+    "docs:contracts:check": "node scripts/check-contract-docs.mjs",
     "check:sql": "node scripts/check-sql-injection.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
     "setup:soroban": "bash scripts/setup-soroban-env.sh",

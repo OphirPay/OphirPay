@@ -747,6 +747,49 @@ Returns the number of escrows.
 
 - **Access:** public read.
 
+### `initiate_dispute(caller: Address, escrow_id: u64) -> Result<(), PaymentError>`
+
+Starts a dispute for an unreleased escrow that has a configured arbiter. The
+caller must be the escrow depositor or beneficiary. The current ledger time is
+stored as the dispute start time; a second dispute cannot be initiated.
+
+- **Access:** actor auth (`caller.require_auth()`); caller must be the depositor or beneficiary.
+- **Returns:** `Ok(())` when the dispute is recorded.
+- **Errors:** `ReentrantCall` (52), `ContractPaused` (18), `EscrowNotFound` (8), `Unauthorized` (4), `EscrowAlreadyReleased` (7), `DisputeArbiterNotSet` (181), `DisputeAlreadyFiled` (54).
+
+### `get_min_dispute_period() -> u64`
+
+Returns the configured minimum dispute cooling-off period in seconds. If no
+value has been configured, the contract's `DEFAULT_MIN_DISPUTE_PERIOD` is used.
+
+- **Access:** public read.
+- **Returns:** the period in seconds.
+- **Errors:** none.
+
+### `set_min_dispute_period(caller: Address, period: u64) -> Result<(), PaymentError>`
+
+Sets the minimum dispute cooling-off period in seconds. A zero period is
+accepted and disables the elapsed-time wait for a dispute that has been
+initiated.
+
+- **Access:** owner-only (`caller.require_auth()` + `require_owner`).
+- **Returns:** `Ok(())` after the period is stored.
+- **Errors:** `NotInitialized` (1), `Unauthorized` (4).
+
+### `resolve_dispute(arbiter: Address, escrow_id: u64, release_to_beneficiary: bool, mutual_agreement: bool) -> Result<(), PaymentError>`
+
+Resolves an escrow dispute and transfers the full escrow amount to the
+beneficiary when `release_to_beneficiary` is `true`, or to the depositor when
+it is `false`. The configured arbiter must authorize the call. Unless
+`mutual_agreement` is `true`, a dispute must already have been initiated and
+the configured minimum cooling-off period must have elapsed. Setting
+`mutual_agreement` to `true` skips that initiation and waiting requirement; it
+does not bypass arbiter authorization or escrow state checks.
+
+- **Access:** actor auth (`arbiter.require_auth()`); caller must be the configured arbiter.
+- **Returns:** `Ok(())` after the escrow is marked released and claimed.
+- **Errors:** `ReentrantCall` (52), `ContractPaused` (18), `EscrowNotFound` (8), `Unauthorized` (4), `EscrowAlreadyReleased` (7), `DisputeCoolingOffActive` (316), and token transfer failures.
+
 ---
 
 ## Streams

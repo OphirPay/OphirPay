@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 import { NextRequest } from "next/server";
-import { beforeEach,describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SENSITIVE_CACHE_CONTROL,sensitiveSuccessResponse } from "@/lib/api-response";
+import { SENSITIVE_CACHE_CONTROL, sensitiveSuccessResponse } from "@/lib/api-response";
 
 // Mocks
 const prismaMocks = vi.hoisted(() => {
@@ -31,9 +31,8 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: vi.fn(),
       upsert: vi.fn(),
     },
-    $transaction: vi.fn(
-      (callback: (transaction: typeof prismaMocks.tx) => Promise<unknown>) =>
-        callback(prismaMocks.tx)
+    $transaction: vi.fn((callback: (transaction: typeof prismaMocks.tx) => Promise<unknown>) =>
+      callback(prismaMocks.tx)
     ),
   },
 }));
@@ -67,8 +66,17 @@ vi.mock("@/lib/challenge", async (importOriginal) => {
 });
 
 import { GET as getChallenge } from "@/app/api/auth/challenge/route";
-import { DELETE as deleteSession,GET as getSession, POST as postSession } from "@/app/api/auth/session/route";
-import { DELETE as deleteKeys, GET as getKeys, PATCH as patchKeys,POST as postKeys } from "@/app/api/keys/route";
+import {
+  DELETE as deleteSession,
+  GET as getSession,
+  POST as postSession,
+} from "@/app/api/auth/session/route";
+import {
+  DELETE as deleteKeys,
+  GET as getKeys,
+  PATCH as patchKeys,
+  POST as postKeys,
+} from "@/app/api/keys/route";
 import * as authSession from "@/lib/auth-session";
 import prisma from "@/lib/prisma";
 import { proxy } from "@/proxy";
@@ -102,6 +110,7 @@ describe("Cache-Control on Sensitive Auth & Keys Endpoints (#1956)", () => {
     it("POST /api/auth/session returns Cache-Control: no-store, private on login", async () => {
       const req = new Request("http://localhost/api/auth/session", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           publicKey: VALID_STELLAR_PK,
           network: "TESTNET",
@@ -160,6 +169,7 @@ describe("Cache-Control on Sensitive Auth & Keys Endpoints (#1956)", () => {
 
       const req = new Request("http://localhost/api/keys", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: "Dev Key" }),
       });
       const res = await postKeys(req);
@@ -174,6 +184,7 @@ describe("Cache-Control on Sensitive Auth & Keys Endpoints (#1956)", () => {
 
       const req = new Request("http://localhost/api/keys", {
         method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: "key_1", scopes: [] }),
       });
       const res = await patchKeys(req);

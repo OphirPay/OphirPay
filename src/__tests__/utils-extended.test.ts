@@ -85,7 +85,8 @@ describe("getAssetInfo", () => {
   it("returns generic for unknown assets", () => {
     const info = getAssetInfo("FANCY");
     expect(info.code).toBe("FANCY");
-    expect(info.type).toBe("credit_alphanum4");
+    expect(info.type).toBe("credit_alphanum12");
+    expect(getAssetInfo("FOO").type).toBe("credit_alphanum4");
   });
 });
 

@@ -100,12 +100,12 @@ describe("POST /api/jobs/process-due-recurring (#2221, #2222)", () => {
     );
     const json = (await res.json()) as {
       success: boolean;
-      data: { claimed: number; created: number; duplicates: number };
+      data: { claimed: number; created: number; duplicates: number; skipped: number };
     };
 
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
-    expect(json.data).toEqual({ claimed: 1, created: 1, duplicates: 0 });
+    expect(json.data).toEqual({ claimed: 1, created: 1, duplicates: 0, skipped: 0 });
     expect(mocks.claimDueRecurrences).toHaveBeenCalledWith(expect.any(Date), undefined);
   });
 

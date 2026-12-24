@@ -25,6 +25,8 @@ vi.mock("@/lib/email", () => ({
 
 vi.mock("@/lib/payment-request-lifecycle", () => ({
   expireDuePaymentRequests: vi.fn().mockResolvedValue(undefined),
+  expireSinglePaymentRequest: vi.fn().mockResolvedValue(undefined),
+  isPaymentRequestOverdue: vi.fn().mockReturnValue(false),
 }));
 
 import { POST } from "@/app/api/requests/[id]/remind/route";

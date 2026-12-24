@@ -925,6 +925,7 @@ export interface ApiResponseBodies {
     "200": unknown;
     "400": ErrorResponse;
     "401": ErrorResponse;
+    "404": ErrorResponse;
   };
   patchApiRefundsId: {
     "200": unknown;
@@ -998,7 +999,15 @@ export interface ApiResponseBodies {
     "409": ErrorResponse;
   };
   postApiJobsProcessDueRecurring: {
-    "200": unknown;
+    "200": {
+      success?: boolean;
+      data?: {
+        claimed: number;
+        created: number;
+        duplicates: number;
+        skipped: number;
+      };
+    };
     "401": ErrorResponse;
   };
   postApiKeys: {

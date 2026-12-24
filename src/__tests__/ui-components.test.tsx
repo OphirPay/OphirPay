@@ -226,8 +226,8 @@ describe("Modal", () => {
   it("moves focus to the first interactive element when opened", () => {
     render(
       <Modal open onClose={() => {}}>
-        <button>First Action</button>
-        <button>Second Action</button>
+        <button type="button">First Action</button>
+        <button type="button">Second Action</button>
       </Modal>
     );
     expect(screen.getByRole("button", { name: /first action/i })).toHaveFocus();
@@ -236,9 +236,9 @@ describe("Modal", () => {
   it("cycles focus with Tab and Shift+Tab within the dialog", () => {
     render(
       <Modal open onClose={() => {}}>
-        <button>First</button>
-        <button>Middle</button>
-        <button>Last</button>
+        <button type="button">First</button>
+        <button type="button">Middle</button>
+        <button type="button">Last</button>
       </Modal>
     );
     const first = screen.getByRole("button", { name: "First" });
@@ -262,9 +262,9 @@ describe("Modal", () => {
   it("redirects focus back into the dialog if it escapes", () => {
     render(
       <>
-        <button>Outside</button>
+        <button type="button">Outside</button>
         <Modal open onClose={() => {}}>
-          <button>Inside</button>
+          <button type="button">Inside</button>
         </Modal>
       </>
     );
@@ -278,9 +278,9 @@ describe("Modal", () => {
       const [open, setOpen] = useState(false);
       return (
         <>
-          <button onClick={() => setOpen(true)}>Open modal</button>
+          <button type="button" onClick={() => setOpen(true)}>Open modal</button>
           <Modal open={open} onClose={() => setOpen(false)}>
-            <button>Inside</button>
+            <button type="button">Inside</button>
           </Modal>
         </>
       );
@@ -300,7 +300,7 @@ describe("Modal", () => {
       const [value, setValue] = useState(0);
       return (
         <>
-          <button onClick={() => setOpen(false)}>Close</button>
+          <button type="button" onClick={() => setOpen(false)}>Close</button>
           <Modal open={open} onClose={() => setOpen(false)} title="Amount">
             <input
               aria-label="Amount input"
@@ -323,7 +323,7 @@ describe("Toast system", () => {
   function ToastTrigger() {
     const toast = useToast();
     return (
-      <button onClick={() => toast.success("Payment sent", "500 XLM → GABC...")}>
+      <button type="button" onClick={() => toast.success("Payment sent", "500 XLM → GABC...")}>
         Trigger
       </button>
     );
@@ -349,7 +349,7 @@ describe("Toast system", () => {
   it("uses polite announcements for payment information", () => {
     function InfoTrigger() {
       const toast = useToast();
-      return <button onClick={() => toast.info("Payment pending")}>Trigger</button>;
+      return <button type="button" onClick={() => toast.info("Payment pending")}>Trigger</button>;
     }
 
     render(
@@ -367,7 +367,7 @@ describe("Toast system", () => {
   it("uses assertive announcements for payment errors", () => {
     function ErrorTrigger() {
       const toast = useToast();
-      return <button onClick={() => toast.error("Transaction failed")}>Trigger</button>;
+      return <button type="button" onClick={() => toast.error("Transaction failed")}>Trigger</button>;
     }
 
     render(
@@ -388,8 +388,8 @@ describe("Toast system", () => {
       const [renderCount, setRenderCount] = useState(0);
       return (
         <>
-          <button onClick={() => toast.success("Payment sent")}>Toast</button>
-          <button onClick={() => setRenderCount((count) => count + 1)}>
+          <button type="button" onClick={() => toast.success("Payment sent")}>Toast</button>
+          <button type="button" onClick={() => setRenderCount((count) => count + 1)}>
             Rerender {renderCount}
           </button>
         </>

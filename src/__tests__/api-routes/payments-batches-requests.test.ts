@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { beforeEach,describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock dependencies
 vi.mock("@/lib/prisma", () => ({
@@ -213,9 +213,12 @@ describe("API Routes: Payments, Batches & Requests", () => {
   describe("/api/payments/[id]", () => {
     it("GET returns 401 when unauthenticated", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(null);
-      const res = await getPaymentById(new Request("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx"), {
-        params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }),
-      });
+      const res = await getPaymentById(
+        new Request("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx"),
+        {
+          params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }),
+        }
+      );
       expect(res.status).toBe(401);
     });
 
@@ -223,9 +226,12 @@ describe("API Routes: Payments, Batches & Requests", () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       vi.mocked(prisma.payment.findFirst).mockResolvedValueOnce(null);
 
-      const res = await getPaymentById(new Request("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx"), {
-        params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }),
-      });
+      const res = await getPaymentById(
+        new Request("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx"),
+        {
+          params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }),
+        }
+      );
       expect(res.status).toBe(404);
     });
 
@@ -234,9 +240,12 @@ describe("API Routes: Payments, Batches & Requests", () => {
       const mockPayment = { id: "cabcdefghijklmnopqrstuvwx", amount: 100, status: "CONFIRMED" };
       vi.mocked(prisma.payment.findFirst).mockResolvedValueOnce(mockPayment as never);
 
-      const res = await getPaymentById(new Request("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx"), {
-        params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }),
-      });
+      const res = await getPaymentById(
+        new Request("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx"),
+        {
+          params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }),
+        }
+      );
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.data.id).toBe("cabcdefghijklmnopqrstuvwx");
@@ -244,6 +253,7 @@ describe("API Routes: Payments, Batches & Requests", () => {
 
     it("PATCH delivers completion webhooks in the authenticated owner scope", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.payment.findFirst).mockResolvedValueOnce({ status: "CONFIRMED" } as never);
       vi.mocked(prisma.payment.updateMany).mockResolvedValueOnce({ count: 1 });
       const updatedPayment = {
         id: "cabcdefghijklmnopqrstuvwx",
@@ -255,28 +265,38 @@ describe("API Routes: Payments, Batches & Requests", () => {
       vi.mocked(prisma.payment.findUnique).mockResolvedValueOnce(updatedPayment as never);
 
       const res = await patchPaymentById(
-        mutatingRequest("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx", "PATCH", { status: "COMPLETED", memo: "settled" }),
+        mutatingRequest("http://localhost/api/payments/cabcdefghijklmnopqrstuvwx", "PATCH", {
+          status: "COMPLETED",
+          memo: "settled",
+        }),
         { params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwx" }) }
       );
       expect(res.status).toBe(200);
       expect(webhookDispatcher.dispatchWebhookEventAsync).toHaveBeenCalledExactlyOnceWith(
         "payment.completed",
         expect.objectContaining({ paymentId: updatedPayment.id }),
-        MOCK_AUTH.userId,
+        MOCK_AUTH.userId
       );
     });
 
     it("PATCH returns 404 when payment does not exist", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
+      vi.mocked(prisma.payment.findFirst)
+        .mockResolvedValueOnce({ status: "CREATED" } as never)
+        .mockResolvedValueOnce(null);
       vi.mocked(prisma.payment.updateMany).mockResolvedValueOnce({ count: 0 });
 
       const res = await patchPaymentById(
-        mutatingRequest("http://localhost/api/payments/cabcdefghijklmnopqrstuvwz", "PATCH", { status: "SIGNED" }),
+        mutatingRequest("http://localhost/api/payments/cabcdefghijklmnopqrstuvwz", "PATCH", {
+          status: "SIGNED",
+        }),
         { params: Promise.resolve({ id: "cabcdefghijklmnopqrstuvwz" }) }
       );
       expect(res.status).toBe(404);
       expect(prisma.payment.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ userId: MOCK_AUTH.userId, deletedAt: null }) }),
+        expect.objectContaining({
+          where: expect.objectContaining({ userId: MOCK_AUTH.userId, deletedAt: null }),
+        })
       );
       expect(webhookDispatcher.dispatchWebhookEventAsync).not.toHaveBeenCalled();
     });
@@ -499,15 +519,10 @@ describe("API Routes: Payments, Batches & Requests", () => {
       vi.mocked(prisma.paymentRequest.findMany).mockResolvedValueOnce([] as never);
       vi.mocked(prisma.paymentRequest.findMany).mockResolvedValueOnce(rows as never);
 
-      const firstRes = await getRequests(
-        new Request("http://localhost/api/requests?limit=2")
-      );
+      const firstRes = await getRequests(new Request("http://localhost/api/requests?limit=2"));
       expect(firstRes.status).toBe(200);
       const firstBody = await firstRes.json();
-      expect(firstBody.data.map((r: { id: string }) => r.id)).toEqual([
-        "req_3",
-        "req_2",
-      ]);
+      expect(firstBody.data.map((r: { id: string }) => r.id)).toEqual(["req_3", "req_2"]);
       expect(firstBody.meta.limit).toBe(2);
       expect(firstBody.meta.hasMore).toBe(true);
       expect(typeof firstBody.meta.nextCursor).toBe("string");
@@ -599,7 +614,7 @@ describe("API Routes: Payments, Batches & Requests", () => {
             notificationEmail: "owner@example.com",
             dueDate: new Date("2099-12-31T23:59:59.000Z"),
           }),
-        }),
+        })
       );
     });
   });

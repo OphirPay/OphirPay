@@ -75,7 +75,7 @@ describe('Card', () => {
     expect(screen.getByText('Sub')).toBeDefined();
   });
   it('renders actions', () => {
-    render(<Card actions={<button>Action</button>}><p>Body</p></Card>);
+    render(<Card actions={<button type="button">Action</button>}><p>Body</p></Card>);
     expect(screen.getByText('Action')).toBeDefined();
   });
 });
@@ -119,7 +119,7 @@ describe('ExplorerLink', () => {
 
 describe('Tooltip', () => {
   it('renders children', () => {
-    render(<Tooltip content="Help"><button>Hover me</button></Tooltip>);
+    render(<Tooltip content="Help"><button type="button">Hover me</button></Tooltip>);
     expect(screen.getByText('Hover me')).toBeDefined();
   });
 });

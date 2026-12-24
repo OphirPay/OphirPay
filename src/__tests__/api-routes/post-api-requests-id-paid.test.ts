@@ -17,6 +17,8 @@ vi.mock("@/lib/csrf", () => ({
 
 vi.mock("@/lib/payment-request-lifecycle", () => ({
   expireDuePaymentRequests: vi.fn().mockResolvedValue(0),
+  expireSinglePaymentRequest: vi.fn().mockResolvedValue(true),
+  isPaymentRequestOverdue: vi.fn().mockReturnValue(false),
   transactionPaysRequest: vi.fn(),
   markPaymentRequestPaid: vi.fn(),
 }));
@@ -52,6 +54,7 @@ describe("API Route: POST /api/requests/[id]/paid", () => {
     vi.clearAllMocks();
     vi.mocked(csrf.verifyCsrf).mockReturnValue(null);
     vi.mocked(lifecycle.expireDuePaymentRequests).mockResolvedValue(0);
+    vi.mocked(lifecycle.isPaymentRequestOverdue).mockReturnValue(false);
   });
 
   it("rejects requests when verifyCsrf returns an error response", async () => {

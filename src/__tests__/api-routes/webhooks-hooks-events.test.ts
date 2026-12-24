@@ -538,7 +538,7 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
       expect(res.status).toBe(401);
     });
 
-    it("returns 400 when hook is not found", async () => {
+    it("returns 404 when hook is not found", async () => {
       vi.mocked(authSession.getAuthContext).mockResolvedValueOnce(MOCK_AUTH);
       vi.mocked(prisma.notificationHook.updateMany).mockResolvedValueOnce({ count: 0 });
 
@@ -550,7 +550,10 @@ describe("API Routes: Webhooks, Hooks & Events", () => {
         }),
         { params: Promise.resolve({ id: "hk_none" }) }
       );
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
+      const body = await res.json();
+      expect(body.error.code).toBe("NOT_FOUND");
+      expect(body.error.message).toBe("Hook not found");
     });
 
     it("updates hook status successfully", async () => {

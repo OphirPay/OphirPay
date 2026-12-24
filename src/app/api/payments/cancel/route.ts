@@ -68,12 +68,15 @@ export const POST = withMetrics("POST /api/payments/cancel", withRequestLogging(
       });
       if (!existing) return problemNotFound("Payment", { instance });
       return problemFromLegacyResponse(
-        {
-          status: 409,
-          json: async () => ({
-            error: `Payment cannot be cancelled in status ${existing.status}. Submitted, confirmed or completed payments cannot be cancelled.`,
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "CONFLICT",
+              message: `Payment cannot be cancelled in status ${existing.status}. Submitted, confirmed or completed payments cannot be cancelled.`,
+            },
           }),
-        },
+          { status: 409, headers: { "Content-Type": "application/json" } }
+        ),
         instance
       );
     }

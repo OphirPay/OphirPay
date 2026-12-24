@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { expect, type Page, type Route,test } from '@playwright/test';
 
 /**
  * E2E coverage for the payment streams UI.

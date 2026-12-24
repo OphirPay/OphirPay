@@ -4,12 +4,13 @@ import { rpc } from "@stellar/stellar-sdk";
 
 import { logger } from "@/lib/logger";
 import { recordRpcCall } from "@/lib/metrics-counters";
-import { getFailoverProbeTimeoutMs, getSorobanTimeoutMs } from "@/lib/timeout";
 import {
-  DEFAULT_SECONDARY_RPCS,
+  getDefaultSecondaryRpcs,
+  getNetworkPassphraseForUrl,
   getPrimaryRpcUrl,
   getRpcFallbackOverrideUrls,
 } from "@/lib/rpc-circuit-breaker";
+import { getFailoverProbeTimeoutMs, getSorobanTimeoutMs } from "@/lib/timeout";
 
 /**
  * Soroban RPC failover with caching and circuit breaking.
@@ -68,24 +69,14 @@ function buildRpcUrls(network: RpcNetwork): string[] {
   const primary = getPrimaryRpcUrl(network);
   const override = getRpcFallbackOverrideUrls();
   const candidates = dedupeUrls(
-    override.length > 0 ? override : DEFAULT_SECONDARY_RPCS[network] ?? []
+    override.length > 0 ? override : getDefaultSecondaryRpcs(primary)
   ).filter((url) => url !== primary);
 
   const expectedPassphrase = NETWORK_PASSPHRASES[network];
   const accepted: string[] = [];
 
   for (const url of candidates) {
-    let passphrase: string | null = null;
-    try {
-      passphrase = createRpcServer(url).getNetwork();
-    } catch (err) {
-      logger.warn("RPC fallback dropped: unable to determine network", {
-        url,
-        network,
-        reason: reasonFromError(err),
-      });
-      continue;
-    }
+    const passphrase = getNetworkPassphraseForUrl(url);
     if (passphrase !== expectedPassphrase) {
       logger.warn("RPC fallback dropped: network passphrase mismatch", {
         url,

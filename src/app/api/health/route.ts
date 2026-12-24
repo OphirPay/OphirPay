@@ -10,11 +10,12 @@ import { withRequestLogging } from "@/lib/request-logging";
 import { getCircuitBreakerState } from "@/lib/rpc-circuit-breaker";
 import {
   getRpcFailoverState,
+  getRpcUrls,
+  getWorkingRpcServer,
   isRpcFailoverDegraded,
   RPC_FAILOVER_DEGRADED_AFTER_MS,
 } from "@/lib/rpc-failover";
-import { HORIZON_URL, STELLAR_NETWORK } from "@/lib/stellar";
-import { getWorkingRpcServer } from "@/lib/stellar-rpc";
+import { HORIZON_URL, SOROBAN_RPC_URL, STELLAR_NETWORK } from "@/lib/stellar";
 
 // ── Check helpers ──────────────────────────────────────────────
 
@@ -120,9 +121,13 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
       // Probe the endpoint Soroban calls are actually using (issue #2307):
       // getWorkingRpcServer() shares the failover state with getSorobanServer()
       // and the SSE event source, so this probe reflects real call traffic.
-      const working = getWorkingRpcServer();
+      await getWorkingRpcServer(STELLAR_NETWORK);
+      const activeRpcUrl =
+        getRpcFailoverState().activeEndpoint ??
+        getRpcUrls(STELLAR_NETWORK)[0] ??
+        SOROBAN_RPC_URL;
       const rpc = await pingJsonRpc(
-        working.url,
+        activeRpcUrl,
         { jsonrpc: "2.0", id: 1, method: "getHealth" },
         5000
       );
@@ -137,7 +142,7 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
           services: {
             stellar: {
               network: STELLAR_NETWORK,
-              rpcUrl: working.url,
+              rpcUrl: activeRpcUrl,
               rpc: { status: rpcStatus, latencyMs: rpc?.latencyMs ?? null },
             },
           },
@@ -183,11 +188,15 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
     // Optional check: Soroban RPC reachability
     // Probe the endpoint that Soroban calls actually use (issue #2307) so the
     // reported rpcUrl matches the failover state below.
-    const workingRpc = getWorkingRpcServer();
+    await getWorkingRpcServer(STELLAR_NETWORK);
+    const activeRpcUrl =
+      getRpcFailoverState().activeEndpoint ??
+      getRpcUrls(STELLAR_NETWORK)[0] ??
+      SOROBAN_RPC_URL;
     let rpcStatus: CheckStatus = "unchecked";
     let rpcLatency: number | null = null;
     const rpc = await pingJsonRpc(
-      workingRpc.url,
+      activeRpcUrl,
       { jsonrpc: "2.0", id: 1, method: "getHealth" },
       5000
     );
@@ -297,7 +306,7 @@ export const GET = withMetrics("GET /api/health", withRequestLogging(async funct
           redis: { status: redisStatus, latencyMs: redisLatency },
           stellar: {
             network: STELLAR_NETWORK,
-            rpcUrl: workingRpc.url,
+            rpcUrl: activeRpcUrl,
             horizonUrl: HORIZON_URL,
             rpc: { status: rpcStatus, latencyMs: rpcLatency },
             horizon: {

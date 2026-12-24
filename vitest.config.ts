@@ -74,10 +74,8 @@ export default defineConfig({
         "src/types/**", // Types
         "**/*.d.ts", // Types
         "src/lib/wallets/**", // Browser-only
-        "src/lib/index.ts", // Re-export index
         "src/lib/contracts.ts", // E2E-only
         "src/lib/contract-advanced.ts", // E2E-only
-        "src/lib/contract-events.ts", // E2E-only
         "src/lib/stellar.ts", // E2E-only
         "src/lib/rpc-failover.ts", // E2E-only
         "src/lib/events/event-source.ts", // E2E-only
@@ -94,7 +92,6 @@ export default defineConfig({
         "src/instrumentation.ts", // Next.js entrypoint
         "src/lib/startup.ts", // Next.js entrypoint
         "src/lib/sentry.ts", // 3rd party integration
-        "src/lib/deploy-verify.ts", // E2E-only
         "src/hooks/useMultiWallet.tsx", // Browser-only
         "src/hooks/useFreighter.tsx", // Browser-only
         "src/hooks/useTheme.tsx", // Browser-only
@@ -106,13 +103,10 @@ export default defineConfig({
         "src/hooks/useLocalStorage.ts", // Browser-only
         "src/lib/address-book.ts", // Browser-only
         "src/lib/api-cache.ts", // E2E-only
-        "src/lib/audit.ts", // E2E-only
         "src/lib/batch-validator.ts", // E2E-only
         "src/lib/client-auth.ts", // E2E-only
         "src/lib/csv-import.ts", // Browser-only
         "src/lib/payment-link.ts", // E2E-only
-        "src/lib/prisma-logger.ts", // E2E-only
-        "src/lib/soft-delete.ts", // E2E-only
         "src/components/ui/index.ts", // Re-export index
         "src/hooks/index.ts", // Re-export index
         "src/lib/trustline.ts", // E2E-only

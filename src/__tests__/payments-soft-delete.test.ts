@@ -130,7 +130,7 @@ describe("accessing a soft-deleted payment", () => {
   });
 
   it("PATCH returns 404 for soft-deleted payments", async () => {
-    mockUpdateMany.mockResolvedValue({ count: 0 });
+    mockFindFirst.mockResolvedValue(null);
 
     const res = await PATCH(
       new Request("http://localhost/api/payments", {
@@ -142,11 +142,11 @@ describe("accessing a soft-deleted payment", () => {
     );
 
     expect(res.status).toBe(404);
-    expect(mockUpdateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: PAYMENT_ID, userId: USER_ID, deletedAt: null },
-      })
-    );
+    expect(mockFindFirst).toHaveBeenCalledWith({
+      where: { id: PAYMENT_ID, userId: USER_ID, deletedAt: null },
+      select: { status: true },
+    });
+    expect(mockUpdateMany).not.toHaveBeenCalled();
   });
 });
 

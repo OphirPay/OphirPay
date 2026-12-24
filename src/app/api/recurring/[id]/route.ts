@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 import { nativeToScVal } from "@stellar/stellar-sdk";
 
-import { handleApiError, notFoundError, successResponse, unauthorizedError, validateIdParam } from "@/lib/api-response";
+import { handleApiError, notFoundError, successResponse, unauthorizedError } from "@/lib/api-response";
 import { getAuthContext } from "@/lib/auth-session";
 import { CHAIN_READ_SOURCE,DEFAULT_CONTRACT_ID, simulateContractCall } from "@/lib/contracts";
 import { verifyCsrf } from "@/lib/csrf";
+import { requireFeature } from "@/lib/feature-gate";
 import { logger } from "@/lib/logger";
 import { withMetrics } from "@/lib/metrics-middleware";
 import prisma from "@/lib/prisma";
 import { withRequestLogging } from "@/lib/request-logging";
-import { requireFeature } from "@/lib/feature-gate";
+import { validateIdParam } from "@/lib/validate-params";
 
 /**
  * GET /api/recurring/[id] — single recurring payment lookup
@@ -30,9 +31,9 @@ export const GET = withMetrics("GET /api/recurring/[id]", withRequestLogging(asy
       );
     }
 
-    const idResult = validateIdParam(params, "numeric");
-    if (!idResult.ok) return idResult.response;
-    const recurringId = idResult.id;
+    const idResult = await validateIdParam(params, "numeric");
+    if (!idResult.success) return notFoundError("Recurring payment");
+    const recurringId = Number(idResult.id);
 
     const result = await simulateContractCall(
       DEFAULT_CONTRACT_ID,
@@ -71,9 +72,8 @@ export const PATCH = withMetrics("PATCH /api/recurring/[id]", withRequestLogging
     const auth = await getAuthContext(request);
     if (!auth) return unauthorizedError("Authentication required.");
 
-    const idResult = validateIdParam(params, "numeric");
-    if (!idResult.ok) return idResult.response;
-    const id = idResult.id;
+    const { id } = await params;
+    if (!id) return notFoundError("Recurring payment");
 
     const result = await prisma.recurrence.updateMany({
       where: { id, userId: auth.userId },

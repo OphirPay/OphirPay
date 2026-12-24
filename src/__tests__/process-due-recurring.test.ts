@@ -33,21 +33,25 @@ vi.mock("@/lib/prisma", () => ({
 import { POST } from "@/app/api/jobs/process-due-recurring/route";
 
 describe("POST /api/jobs/process-due-recurring (#2223)", () => {
+  const CRON_SECRET = "test-cron-secret";
+
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.CRON_SECRET = CRON_SECRET;
     mocks.verifyCsrf.mockReturnValue(null);
     mocks.getAuthContext.mockResolvedValue({ userId: "user_1" });
   });
 
   it("counts a deleted recurrence as skipped rather than duplicate and returns skipped", async () => {
-    mocks.claimDueRecurrences.mockResolvedValue([
-      { recurrenceId: "rec_deleted", runKey: "rk_1" },
-    ]);
+    mocks.claimDueRecurrences.mockResolvedValue([{ recurrenceId: "rec_deleted", runKey: "rk_1" }]);
     mocks.recurrenceFindUnique.mockResolvedValue(null);
 
     const req = new Request("https://ophirpay.vercel.app/api/jobs/process-due-recurring", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-cron-secret": CRON_SECRET,
+      },
       body: JSON.stringify({}),
     });
     const res = await POST(req);

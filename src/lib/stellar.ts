@@ -22,7 +22,7 @@ import {
 import { getStellarErrorMessage } from "./stellar-error";
 import {
   executeWithCircuitBreaker,
-  getSorobanServerForUrl,
+  getResilientRpcServer,
 } from "./stellar-rpc";
 import {
   getHorizonTimeoutMs,
@@ -203,7 +203,7 @@ export function getPrimarySorobanServer(): rpc.Server {
  * `executeWithCircuitBreaker()` from `stellar-rpc.ts`.
  */
 export function getSorobanServer(): rpc.Server {
-  return getSorobanServerForUrl(undefined, {
+  return getResilientRpcServer(undefined, {
     allowHttp: false,
     timeout: getSorobanTimeoutMs(),
   });

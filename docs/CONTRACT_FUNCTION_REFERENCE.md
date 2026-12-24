@@ -986,7 +986,7 @@ event, and the batch is recorded as a `MultiAssetBatchRecord` with its payment
 IDs and per-asset fee totals for audit reconciliation.
 
 - **Access:** actor auth (`creator.require_auth()`); `require_not_paused` for
-the Batches scope; reentrancy-guarded.
+  the Batches scope; reentrancy-guarded.
 - **Returns:** `MultiAssetBatchResult`.
 - **Errors:** `ReentrantCall` (52), `ContractPaused` (18), `MemoTooLong` (313),
   `BatchEmpty` (14), `BatchTooLarge` (13), `InvalidDecimalPrecision` (312),

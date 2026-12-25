@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 
+import { EmptyState } from "@/components/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 import { useApiMutation,useApiQuery } from "@/hooks/useApiQuery";
 import {
@@ -55,6 +56,7 @@ export default function ScheduledPaymentsList() {
   const [explorer, setExplorer] = useState<StellarExplorerId>(() =>
     getPreferredStellarExplorer()
   );
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     setExplorer(getPreferredStellarExplorer());
@@ -80,6 +82,15 @@ export default function ScheduledPaymentsList() {
 
   const payments = Array.isArray(data) ? data : [];
 
+  const query = search.trim().toLowerCase();
+  const visiblePayments = query
+    ? payments.filter((payment) =>
+        payment.destAddress.toLowerCase().includes(query) ||
+        (payment.memo ?? "").toLowerCase().includes(query)
+      )
+    : payments;
+  const isFiltering = query.length > 0;
+
   const handleCancel = async (id: string) => {
     try {
       await cancelMutation.mutateAsync({ id });
@@ -97,10 +108,38 @@ export default function ScheduledPaymentsList() {
         </h2>
         {payments.length > 0 && (
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            {payments.length} upcoming
+            {isFiltering
+              ? `${visiblePayments.length} of ${payments.length}`
+              : `${payments.length} upcoming`}
           </span>
         )}
       </div>
+
+      {payments.length > 0 && (
+        <div className="relative mb-4">
+          <label htmlFor="scheduled-search" className="sr-only">
+            Search scheduled payments
+          </label>
+          <input
+            id="scheduled-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by recipient or memo"
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 pr-9 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ophir-500"
+          />
+          {search !== "" && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="space-y-2">
@@ -116,9 +155,16 @@ export default function ScheduledPaymentsList() {
           No scheduled payments yet. Use the schedule toggle above to send at
           a future date.
         </p>
+      ) : visiblePayments.length === 0 ? (
+        <EmptyState
+          icon={<span aria-hidden="true" className="text-2xl">⌕</span>}
+          title="No matching payments"
+          description={`Nothing matches "${search.trim()}". Try a different recipient address or memo.`}
+          className="border-0 bg-transparent p-8"
+        />
       ) : (
         <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-          {payments.map((payment) => (
+          {visiblePayments.map((payment) => (
             <li
               key={payment.id}
               className="flex items-center justify-between gap-3 py-3"

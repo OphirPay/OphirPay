@@ -61,7 +61,18 @@ function AssetMark({
   return (
     <span
       className={cn(
-        "rounded-full bg-ophir-100 dark:bg-ophir-900/30 flex items-center justify-center text-xs font-bold text-ophir-700 dark:text-ophir-300",
+        "rounded-full bg-ophir-100 dark:bg-ophir-900/30 flex items-center justify-center text-xs font-b return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ ); text-ophir-700 dark:text-ophir-300",
         className,
       )}
     >
@@ -112,61 +123,141 @@ export function filterAssets(
 }
 
 interface AssetSelectorProps {
-  publicKey: string | null;
-  selectedAsset: AssetInfo;
-  onSelect: (asset: AssetInfo) => void;
-  className?: string;
-  disabled?: boolean;
-  /** Assets offered in the dropdown. Defaults to the built-in known assets. */
-  assets?: AssetInfo[];
-}
-
-// ── Component ──────────────────────────────────────────────────
-
 export function AssetSelector({
-  publicKey,
+  assets,
   selectedAsset,
   onSelect,
   className,
-  disabled = false,
-  assets = KNOWN_ASSETS,
 }: AssetSelectorProps) {
-  const [accountBalances, setAccountBalances] = useState<{
-    publicKey: string;
-    values: AssetBalance[];
-  } | null>(null);
-  const balances = accountBalances?.publicKey === publicKey ? accountBalances?.values ?? [] : [];
-  const [query, setQuery] = useState("");
-  const [trustlineStatus, setTrustlineStatus] = useState<
-    Record<string, { hasTrustline: boolean; checking: boolean; state?: TrustlineState }>
-  >({});
-  // Non-null while the quick-action trustline dialog is open for that asset.
-  const [trustlineAsset, setTrustlineAsset] = useState<AssetInfo | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  // Issuer-supplied display metadata (issue #824), keyed by `code:issuer`.
-  // Absent/`null` entries fall back to the built-in display name.
-  const [metadata, setMetadata] = useState<Record<string, ClientAssetMetadata | null>>({});
-
-  const balanceGeneration = useRef(0);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  useOnClickOutside(rootRef, () => setOpen(false), open);
-  const fetchBalances = useCallback(async () => {
-    if (!publicKey) return;
-    const generation = ++balanceGeneration.current;
-    setLoading(true);
-    try {
-      const allBalances = await fetchAllBalances(publicKey);
-      if (generation === balanceGeneration.current) setAccountBalances({ publicKey, values: allBalances });
-    } catch {
-      // silent
-    } finally {
-      if (generation === balanceGeneration.current) setLoading(false);
-    }
-  }, [publicKey]);
 
-  useEffect(() => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!isOpen) return;
+
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setActiveIndex((prev) => (prev < assets.length - 1 ? prev + 1 : 0));
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setActiveIndex((prev) => (prev > 0 ? prev - 1 : assets.length - 1));
+        break;
+      case "Enter":
+      case " ":
+        e.preventDefault();
+        if (activeIndex >= 0 && activeIndex < assets.length) {
+          onSelect(assets[activeIndex]);
+          setIsOpen(false);
+        }
+        break;
+      case "Escape":
+        setIsOpen(false);
+        break;
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        "relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700",
+        className
+      )}
+      role="listbox"
+      aria-label="Select an asset"
+      ref={containerRef}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+    >
+      {/* Trigger Button */}
+      <button
+        ref={triggerRef}
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between px-4 py-3 text-left bg-transparent border-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-ophir-500"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+      >
+        {selectedAsset ? (
+          <div className="flex items-center gap-2">
+            <AssetMark code={selectedAsset.code} image={selectedAsset.image} />
+            <span className="font-medium">{selectedAsset.code}</span>
+          </div>
+        ) : (
+          <span className="text-gray-500 dark:text-gray-400">Select an asset</span>
+        )}
+        <svg
+          className="w-4 h-4 text-gray-500"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M19 9l-7 7-7-7"
+          />
+        </svg>
+      </button>
+
+      {/* Dropdown List */}
+      {isOpen && (
+        <ul
+          className="max-h-60 overflow-y-auto py-1"
+          role="presentation"
+        >
+          {assets.map((asset, index) => (
+            <li
+              key={asset.code}
+              role="option"
+              aria-selected={selectedAsset?.code === asset.code}
+              className={cn(
+                "px-4 py-3 cursor-pointer flex items-center gap-2 hover:bg-ophir-50 dark:hover:bg-ophir-900/20",
+                index === activeIndex && "bg-ophir-50 dark:bg-ophir-900/20"
+              )}
+              onClick={() => {
+                onSelect(asset);
+                setIsOpen(false);
+                setActiveIndex(-1);
+              }}
+              onMouseEnter={() => setActiveIndex(index)}
+            >
+              <AssetMark code={asset.code} image={asset.image} />
+              <span className="font-medium">{asset.code}</span>
+              {asset.balance && (
+                <span className="text-sm text-gray-500 dark:text-gray-400 ml-auto">
+                  {asset.balance}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+              aria-selected={asset.code === selectedAsset?.code}
+              onClick={() => {
+                onSelect(asset);
+                setIsOpen(false);
+                setActiveIndex(-1);
+              }}
+              onMouseEnter={() => setActiveIndex(index)}
+            >
+              <div className='flex items-center'>
+                <AssetMark code={asset.code} image={asset.image} className='h-6 w-6 flex-shrink-0' />
+                <span className='ml-3 block truncate'>{asset.label}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
     setAccountBalances(null);
     setLoading(false);
     void fetchBalances();
@@ -249,7 +340,18 @@ export function AssetSelector({
   /**
    * Called by the trustline dialog after the changeTrust lands and Horizon
    * confirms it: seed the row state from the verified result, select the asset
-   * and re-read balances so the new holding shows up without a page reload.
+   * and re-read balances so the new h return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ );ing shows up without a page reload.
    */
   const handleTrustlineCreated = useCallback(
     async (createdAsset: AssetInfo, info: TrustlineInfo) => {
@@ -360,11 +462,33 @@ export function AssetSelector({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by code or issuer"
+                placeh return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ );er="Search by code or issuer"
                 aria-label="Search assets"
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ophir-500"
+                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white placeh return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ );er:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ophir-500"
               />
             </div>
 
@@ -428,7 +552,18 @@ export function AssetSelector({
                         // Warning badge: a missing trustline is actionable, not
                         // merely a status, so it reads as a badge the user can
                         // act on below rather than a grey footnote.
-                        <span className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                        <span className="mt-0.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semib return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ ); text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
                           Trustline Required
                         </span>
                       ) : (
@@ -466,13 +601,35 @@ export function AssetSelector({
                 {trustlineStatus[`${selectedAsset.code}:${selectedAsset.issuer}`].state === "missing" && (
                   <>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      Creating a trustline lets this account hold the asset and requires additional XLM for the network reserve (currently 0.5 XLM), plus a small transaction fee.
+                      Creating a trustline lets this account h return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ ); the asset and requires additional XLM for the network reserve (currently 0.5 XLM), plus a small transaction fee.
                     </p>
                     <button
                       type="button"
                       onClick={() => setTrustlineAsset(selectedAsset)}
                       disabled={!publicKey}
-                      className="mt-3 px-3 py-2 rounded-lg bg-ophir-600 text-white text-xs font-semibold disabled:opacity-50"
+                      className="mt-3 px-3 py-2 rounded-lg bg-ophir-600 text-white text-xs font-semib return (
+ <div
+ className={cn(
+ 'relative z-50 w-full rounded-lg bg-white dark:bg-gray-900 shadow-lg border border-gray-200 dark:border-gray-700',
+ className
+ )}
+ role='listbox'
+ aria-label='Select an asset'
+ >
+ {children}
+ </div>
+ ); disabled:opacity-50"
                     >
                       Create trustline
                     </button>
